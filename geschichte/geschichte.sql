@@ -13,7 +13,7 @@
 -- (tabs Demografie-Korrektur, Mehr Versorgung, Pflege, Ausblick),
 -- dashboards/overview.sql (GKV) and dashboards/compare.sql (OECD); see
 -- docs/methoden.md. Links '/d/<id>' point into the main site: on the static
--- site scripts/build-site.sh points them at /gesundheit/d/<id>.
+-- site scripts/build-site.sh points them at /gesundheitsausgaben-deutschland/d/<id>.
 --
 -- Every CREATE and every SET VARIABLE that reads a table comes before the first
 -- ::GUIDE_STEP: the browser runs a step's CREATEs only when it opens, but the

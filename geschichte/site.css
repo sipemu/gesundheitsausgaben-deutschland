@@ -10,7 +10,7 @@
 .panel-svg text[font-size="7.50"] { font-size: 11px; }
 .panel-svg text[font-size="11.00"] { font-size: 13px; }
 
-/* The story links into the main site (another app under /gesundheit/d/): a real
+/* The story links into the main site (another app under /gesundheitsausgaben-deutschland/d/): a real
    cross-document navigation, where the theme's @view-transition opt-in makes
    Chrome report "Transition was aborted because of invalid state". Off here. */
 @view-transition { navigation: none; }

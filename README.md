@@ -1,10 +1,10 @@
 # Gesundheitsausgaben Deutschland
 
-**[→ Die Geschichte lesen: „Mehr als Alterung“](https://sipemu.github.io/gesundheit/geschichte/)** ·
-**[→ Zu den Dashboards](https://sipemu.github.io/gesundheit/)**
+**[→ Die Geschichte lesen: „Mehr als Alterung“](https://sipemu.github.io/gesundheitsausgaben-deutschland/geschichte/)** ·
+**[→ Zu den Dashboards](https://sipemu.github.io/gesundheitsausgaben-deutschland/)**
 (GitHub Pages, Datenstand November 2026)
 
-[![Die Geschichte, Kapitel 1: Der Befund](docs/img/geschichte-befund.png)](https://sipemu.github.io/gesundheit/geschichte/)
+[![Die Geschichte, Kapitel 1: Der Befund](docs/img/geschichte-befund.png)](https://sipemu.github.io/gesundheitsausgaben-deutschland/geschichte/)
 
 Wohin das Geld im deutschen Gesundheitswesen fließt: wer zahlt, welche
 Einrichtungen es erhalten, für welche Leistungen und Krankheiten, wie sich die
@@ -133,8 +133,8 @@ dashboards/*.sql          die 8 Dashboard-Seiten; blueprint.json (Versionen), lo
 dashboards/theme.json     Erscheinungsbild; dashboards/site.css: Schriften, Kopf, Raster
 geschichte/               die Geschichte (11 Kapitel, je eine Bildschirmseite)
 scripts/check.sh          dashboard --check --strict auf jeder Seite
-scripts/build-site.sh     dashboard --site -> site/ (statisch, unter /gesundheit/)
-scripts/preview.sh        beide Sites bauen und unter http://127.0.0.1:8106/gesundheit/ zeigen
+scripts/build-site.sh     dashboard --site -> site/ (statisch, unter /gesundheitsausgaben-deutschland/)
+scripts/preview.sh        beide Sites bauen und unter http://127.0.0.1:8106/gesundheitsausgaben-deutschland/ zeigen
 ```
 
 - **Einheiten:** Mio. € in den Dateien (`mio`), Mrd. € auf den Seiten.
@@ -156,22 +156,22 @@ scripts/fetch-tools.sh                 # anofox-visualization (CLI und Web-App) 
 scripts/fetch-credentia.sh             # credentia für die Modelle (pipeline/demography; privates Repository)
 pipeline/build.sh                      # braucht DuckDB (Standard .cache/tools/duckdb-v1.5.6/duckdb, sonst duckdb im PATH)
 DUCKDB=.cache/tools/duckdb-v1.5.6/duckdb scripts/check.sh
-scripts/preview.sh                     # http://127.0.0.1:8106/gesundheit/ und /gesundheit/geschichte/
+scripts/preview.sh                     # http://127.0.0.1:8106/gesundheitsausgaben-deutschland/ und /gesundheitsausgaben-deutschland/geschichte/
 ```
 
 Wer die Sites von Hand baut: zuerst die Dashboards (`scripts/build-site.sh`),
 dann die Geschichte (`scripts/build-site.sh --blueprint geschichte --out
-site/geschichte --base /gesundheit/geschichte/`). Der erste Befehl leert
+site/geschichte --base /gesundheitsausgaben-deutschland/geschichte/`). Der erste Befehl leert
 `site/`.
 
 ## Veröffentlichen
 
 Die gebaute Site (`site/`, mit den Parquet-Dateien) liegt im Branch `gh-pages`;
-GitHub Pages zeigt sie unter `/gesundheit/`, dem Pfad, für den
+GitHub Pages zeigt sie unter `/gesundheitsausgaben-deutschland/`, dem Pfad, für den
 `scripts/build-site.sh` baut.
 
 ```sh
-scripts/build-site.sh && scripts/build-site.sh --blueprint geschichte --out site/geschichte --base /gesundheit/geschichte/
+scripts/build-site.sh && scripts/build-site.sh --blueprint geschichte --out site/geschichte --base /gesundheitsausgaben-deutschland/geschichte/
 scripts/publish-pages.sh               # site/ als neuer Commit nach gh-pages
 ```
 

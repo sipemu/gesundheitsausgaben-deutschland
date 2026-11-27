@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Publish the built site/ to the gh-pages branch (GitHub Pages serves it under /gesundheit/).
+# Publish the built site/ to the gh-pages branch (GitHub Pages serves it under /gesundheitsausgaben-deutschland/).
 # Build first (both sites, dashboards first):
 #   scripts/build-site.sh
-#   scripts/build-site.sh --blueprint geschichte --out site/geschichte --base /gesundheit/geschichte/
+#   scripts/build-site.sh --blueprint geschichte --out site/geschichte --base /gesundheitsausgaben-deutschland/geschichte/
 #   scripts/publish-pages.sh [--remote origin]
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"

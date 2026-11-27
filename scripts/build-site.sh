@@ -8,13 +8,13 @@
 #   --blueprint DIR  the blueprint folder (default: dashboards)
 #   --data DIR       the data root (default data/v1, from pipeline/build.sh)
 #   --out DIR        the site (default: site/), replaced
-#   --base PATH      where the site is served (default: /gesundheit/,
+#   --base PATH      where the site is served (default: /gesundheitsausgaben-deutschland/,
 #                    GitHub project pages); scripts/preview.sh serves it there too
 #
 # The story (geschichte/) is a second blueprint, built into the main site's
 # geschichte/ folder after it (its links to the main pages, '/d/<id>', point
-# at MAIN_BASE, default /gesundheit/):
-#   scripts/build-site.sh --blueprint geschichte --out site/geschichte --base /gesundheit/geschichte/
+# at MAIN_BASE, default /gesundheitsausgaben-deutschland/):
+#   scripts/build-site.sh --blueprint geschichte --out site/geschichte --base /gesundheitsausgaben-deutschland/geschichte/
 #
 #   site/index.html          the home dashboard (locked.json "home")
 #   site/d/<id>/             one page per dashboard (/d/<id>?v.x=… links)
@@ -26,7 +26,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$HERE/.." && pwd)"
 . "$HERE/tools-dir.sh"
-BP="dashboards" DATA="" OUT="site" BASE="/gesundheit/"
+BP="dashboards" DATA="" OUT="site" BASE="/gesundheitsausgaben-deutschland/"
 while [ $# -gt 0 ]; do
   case "$1" in
     --blueprint) BP="$2"; shift 2 ;;
@@ -86,8 +86,8 @@ fi
 # v2026.10.25, anofox-visualization#500): prefix them with BASE in the site's copies.
 # Markdown links '](/d/<id>/)' likewise. A link to a page that is not in
 # this blueprint (the story in geschichte/ links into the main pages) goes to
-# the main site, MAIN_BASE (default /gesundheit/).
-python3 - "$BP/blueprint.json" "$BASE" "${MAIN_BASE:-/gesundheit/}" "$OUT"/dashboards/*.sql <<'PY'
+# the main site, MAIN_BASE (default /gesundheitsausgaben-deutschland/).
+python3 - "$BP/blueprint.json" "$BASE" "${MAIN_BASE:-/gesundheitsausgaben-deutschland/}" "$OUT"/dashboards/*.sql <<'PY'
 import json, os, re, sys
 bp, base, main, files = sys.argv[1], sys.argv[2].rstrip("/"), sys.argv[3].rstrip("/"), sys.argv[4:]
 own = {os.path.splitext(d["file"])[0] for d in json.load(open(bp))["dashboards"]}
