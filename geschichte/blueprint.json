@@ -1,0 +1,20 @@
+{
+  "name": "geschichte",
+  "title": "Mehr als Alterung: Wie sich die Gesundheitsausgaben zusammensetzen",
+  "purpose": "Eine Geschichte in elf Kapiteln: wie viel Deutschland für Gesundheit ausgibt, welchen Anteil die Alterung rechnerisch am Wachstum hat, wohin das Mehr geht, die Pflege, die GKV 2025/26 und Szenarien bis 2035.",
+  "anofox_visualization": "v2026.11.27",
+  "duckdb": "v1.5.6",
+  "dashboards": [
+    {
+      "file": "geschichte.sql",
+      "question": "Wie viel trägt die Alterung zum Wachstum der Gesundheitsausgaben bei, und was sonst?"
+    }
+  ],
+  "input": {
+    "kind": "der Datenordner des Hauptblueprints (dashboards/, pipeline/build.sh): gar_*, dis_*, demo_*, sim_*, care_*, gkv_*, intl_totals, hospitals, macro, cpi, estimates, meta.json",
+    "data_default": "../data/v1",
+    "variables": {
+      "anofox_data": "the data root"
+    }
+  }
+}

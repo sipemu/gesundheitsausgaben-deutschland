@@ -1,0 +1,48 @@
+{
+  "name": "gesundheit",
+  "title": "Gesundheitsausgaben Deutschland",
+  "purpose": "Wohin fließt das Geld im deutschen Gesundheitswesen, wer zahlt, wie entwickelt es sich 2025 und 2026, und welche Szenarien gibt es bis 2035?",
+  "anofox_visualization": "v2026.11.27",
+  "duckdb": "v1.5.6",
+  "dashboards": [
+    {
+      "file": "story.sql",
+      "question": "Neu hier? Das Geld im Gesundheitswesen in 6 Schritten"
+    },
+    {
+      "file": "overview.sql",
+      "question": "Wie viel wird 2025 und 2026 ausgegeben, und wo wächst es?"
+    },
+    {
+      "file": "flows.sql",
+      "question": "Wer zahlt, welche Einrichtungen erhalten das Geld, für welche Leistungen?"
+    },
+    {
+      "file": "diseases.sql",
+      "question": "Welche Krankheiten, Altersgruppen und Patienten kosten am meisten?"
+    },
+    {
+      "file": "insurance.sql",
+      "question": "Wie stehen Kranken- und Pflegeversicherung und der Bundeshaushalt 2025 und 2026 da?"
+    },
+    {
+      "file": "drivers.sql",
+      "question": "Warum wachsen die Ausgaben (Alterung, Preise, Krankenhäuser, Pflege, Personal), und welche Szenarien gibt es bis 2035?"
+    },
+    {
+      "file": "compare.sql",
+      "question": "Wie schneiden die Länder und andere Staaten ab?"
+    },
+    {
+      "file": "data.sql",
+      "question": "Woher kommen die Daten, und wie nutze ich sie selbst?"
+    }
+  ],
+  "input": {
+    "kind": "Datenordner von pipeline/build.sh: gar_*, dis_* (Destatis), gkv_*, spv_years, pkv_years (BMG, BAS, GKV-SV, PKV-Verband), bund_titel (bundeshaushalt.de), laender_* (AG GGRdL), intl_* (OECD, Eurostat), demo_* (Demografie und Prognose, credentia), hospitals, care, staff, macro, cpi, meta.json",
+    "data_default": "../data/v1",
+    "variables": {
+      "anofox_data": "the data root"
+    }
+  }
+}

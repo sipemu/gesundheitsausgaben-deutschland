@@ -1,0 +1,4 @@
+key,year,value,unit,source,url,note
+health_spending_total,2025,579500,mio_eur,"Destatis, Pressemitteilung Nr. 115 of 2 April 2026",https://www.destatis.de/DE/Presse/Pressemitteilungen/2026/04/PD26_115_23611.html,"projection: 579.5 bn EUR, +41.3 bn or +7.7% on 2024; not yet in GENESIS"
+cpi_projection,2026,2.7,pct,"BMWE, Eckwerte der Herbstprojektion 2026 of 8 October 2026",https://www.bundeswirtschaftsministerium.de/Redaktion/DE/Downloads/E/eckwerte-der-herbstprojektion-2026.pdf,"Verbraucherpreisindex (2020=100), change on previous year in %; used for the CPI months not yet published (pipeline/build_cpi_monthly.sql)"
+cpi_projection,2027,3.0,pct,"BMWE, Eckwerte der Herbstprojektion 2026 of 8 October 2026",https://www.bundeswirtschaftsministerium.de/Redaktion/DE/Downloads/E/eckwerte-der-herbstprojektion-2026.pdf,"Verbraucherpreisindex (2020=100), change on previous year in %; used for the CPI months not yet published (pipeline/build_cpi_monthly.sql)"

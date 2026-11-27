@@ -1,0 +1,90 @@
+-- @title Woher stammen die Daten, und wie nutze ich sie selbst?
+-- @nav Daten
+-- @order 7
+-- @group Gesundheitsausgaben Deutschland
+-- @tags Daten, Quellen, Lizenz, DuckDB, Parquet
+-- @description Alle Quellen mit Herausgeber, Zeitraum, Lizenz und Einschränkungen, die Dateien dieses Datenstands und wie Sie sie mit DuckDB abfragen.
+--
+-- Pinned to anofox-visualization v2026.11.27 (blueprint.json)
+--
+-- Reads <anofox_data>/meta.json (pipeline/meta.sql).
+
+SELECT 'de-DE'::LOCALE;   -- deutsches Zahlenformat, EUR
+SELECT 'Daten: Quellen, Lizenzen und Nutzung'::DASHBOARD_TITLE;
+
+CREATE OR REPLACE TEMP VIEW meta AS FROM read_json(getvariable('anofox_data') || '/meta.json');
+
+SELECT 12::COL;
+SELECT 'none'::TOOLBAR;
+SELECT 'none'::TOTALS;
+SELECT s.topic AS "Thema" ::TABLE, s.source AS "Quelle", s.period AS "Zeitraum", s.licence AS "Lizenz und Nutzung", s.files AS "Dateien",
+       'Die Quellen'::TITLE,
+       'Jede Zahl auf diesen Seiten stammt aus einer dieser Veröffentlichungen. Zeiträume wie in diesem Datenstand.'::INFO
+FROM (VALUES
+  (1, 'Gesundheitsausgaben nach Ausgabenträger, Leistungsart und Einrichtung', 'Statistisches Bundesamt (Destatis), Gesundheitsausgabenrechnung, GENESIS-Online 23611-0004', '1992–' || (SELECT gar_last_year FROM meta) || '; Schätzung 2025 (Pressemitteilung 115/2026)', 'Datenlizenz Deutschland – Namensnennung 2.0', 'gar_cube, gar_dims, estimates'),
+  (1.5, 'Gesundheitsausgaben preisbereinigt und Preisindex der Gesundheitsausgaben, nach Ausgabenträger, Leistungsart und Einrichtung', 'Destatis, Gesundheitsausgabenrechnung (erstmals Juli 2026, Pressemitteilung 259/26), Tabelle „Gesundheitsausgaben, preisbereinigt“ im Informationssystem der Gesundheitsberichterstattung des Bundes (www.gbe-bund.de; nicht in GENESIS)', '1992–' || (SELECT gar_real_last_year FROM meta) || '; Leistungsart und Einrichtung nur laufende Ausgaben; verkettet, 2020 = 100', 'dl-de/by-2-0 (Datenhalter Destatis)', 'gar_real'),
+  (2, 'Krankheitskosten nach Diagnose, Alter, Geschlecht und Einrichtung', 'Destatis, Krankheitskostenrechnung, 23631-0001 bis -0005', '2015, 2020, 2023, ' || (SELECT disease_last_year FROM meta), 'dl-de/by-2-0', 'dis_costs, dis_age, dis_age_head, dis_provider, icd_chapters'),
+  (3, 'Krankenhäuser, Pflege, Personal, Preise, Bevölkerung, BIP', 'Destatis: 23111, 23121, 22421, 23621, 61111, 12411, 81000', '1991–2025', 'dl-de/by-2-0', 'hospitals, care, staff, cpi, macro'),
+  (4, 'Gesetzliche Krankenversicherung (GKV) nach Leistungsbereich, vierteljährlich', 'Bundesministerium für Gesundheit (BMG), KV45 (vorläufig) und KJ1 (endgültig)', '2023 Q1 – ' || (SELECT gkv_last_period FROM meta), 'BMG: unverändert und mit Quellenangabe frei zitierbar', 'gkv_quarterly, gkv_finance, gkv_fonds'),
+  (5, 'GKV-Prognose 2026 und 2027', 'Schätzerkreis, Bundesamt für Soziale Sicherung (BAS), 14.10.2026', '2025–2027', 'BAS: Zahlen mit Quellenangabe zitiert; die Dokumente werden nicht weiterverbreitet', 'gkv_forecast'),
+  (6, 'Zusatzbeitragssätze, Finanzreserven', 'GKV-Spitzenverband (Krankenkassenliste), Pressemitteilungen des BMG', '2025–2026', 'mit Quellenangabe', 'gkv_rates, gkv_keyfigures'),
+  (7, 'Soziale Pflegeversicherung (SPV)', 'BMG, Finanzentwicklung der sozialen Pflegeversicherung; GKV-Spitzenverband (Ausblick 2026)', '1995–2025', 'BMG: unverändert und mit Quellenangabe zitierbar', 'spv_years'),
+  (8, 'Private Krankenversicherung (PKV)', 'PKV-Verband, PKV-Zahlenportal', '2015–2025', 'mit Quellenangabe', 'pkv_years'),
+  (9, 'Gesundheitshaushalt des Bundes', 'Bundesministerium der Finanzen, bundeshaushalt.de: Einzelplan 15 und Sondervermögen Infrastruktur (Kap. 6093)', '2024–' || (SELECT budget_last_year FROM meta) || ' (2027 Entwurf)', 'amtliche Daten ohne Urheberrecht; verbindlich sind die Haushaltsdokumente', 'bund_titel'),
+  (10, 'Gesundheitsausgaben je Bundesland', 'AG Gesundheitsökonomische Gesamtrechnungen der Länder, Regionaldatenbank Deutschland (881xx)', '2008–' || (SELECT laender_last_year FROM meta), 'Vervielfältigung mit Quellenangabe (© Statistische Ämter des Bundes und der Länder)', 'laender_total, laender_payer, laender_gkv'),
+  (10.5, 'Karte der Bundesländer (Vergleich)', 'Bundesamt für Kartographie und Geodäsie (BKG), Verwaltungsgebiete 1:2 500 000 (VG2500), Länder; vereinfacht, in anofox-visualization enthalten', 'Stand 31.12.2025', '© BKG, Datenlizenz Deutschland – Namensnennung 2.0', '– (Kartengrundlage der Software)'),
+  (11, 'Internationaler Vergleich', 'OECD Health Statistics (SHA); Eurostat hlth_sha11_hc, hlth_sha11_hf', '2000–' || (SELECT intl_last_year FROM meta), 'OECD: CC BY 4.0; Eurostat: freie Weiterverwendung mit Quellenangabe', 'intl_totals, intl_function, intl_financing'),
+  (12, 'Bevölkerung nach Alter, Vorausberechnung', 'Destatis: Bevölkerungsfortschreibung 12411-0005, 16. koordinierte Bevölkerungsvorausberechnung 12421-0002 (Varianten V1–V5)', '1970–2025; 2026–2045', 'dl-de/by-2-0', 'demo_index'),
+  (13, 'Demografie-Korrektur und Szenarien bis 2035', 'eigene Berechnung mit credentia 0.15 (Altersprofil und Treibermodell: credentia fit; Simulation: credentia predict; Trend: credentia forecast)', '1992–2024; Simulation bis 2035', 'abgeleitete Werte; Quellen wie oben', 'demo_*, sim_*, steep_profile, care_quote, care_decomp; Methoden: docs/methoden.md im Repository')
+) s(n, topic, source, period, licence, files)
+ORDER BY s.n;
+
+SELECT 6::COL;
+SELECT '- **Zweierlei „Gesundheitsausgaben“.** Die *Gesundheitsausgaben* von Destatis (Geldflüsse, Übersicht) enthalten Investitionen, die *laufenden Gesundheitsausgaben* von OECD und Eurostat (Vergleich) nicht; die Krankheitskosten entsprechen den laufenden Ausgaben von Destatis.
+- **2025 und 2026.** Die vollständige Rechnung endet 2024 (Schätzung 2025 von Destatis). Für 2025 und 2026 nutzen die Dashboards die Gesetzliche Krankenversicherung (KV45, vorläufig, kumulierte Quartale), die Prognose des Schätzerkreises und den Bundeshaushalt. Die **KV45-Ergebnisse für das 1. bis 3. Quartal 2026** lagen am 27.11.2026 noch nicht vor (erwartet Anfang Dezember).
+- **Wachstumsraten** der GKV-Leistungsbereiche gelten je Versicherten, wie das BMG sie veröffentlicht; bei der Behandlungspflege zeigen sie die Mengenentwicklung.
+- **Einzelne Quartale** sind Differenzen zweier kumulierter Veröffentlichungen verschiedenen Datums und enthalten daher Revisionen.
+- **Nicht enthalten:** die Investitionsförderung der Länder für Krankenhäuser (DKG-Umfrage: keine Lizenz zur Weiterverbreitung), vierteljährliche Ergebnisse der Pflegeversicherung (nicht veröffentlicht), Kostenarten der Krankenhäuser (nicht in GENESIS).
+- **Bezeichnungen** sind unsere Kurzformen; viele Tabellen behalten die amtliche Originalbezeichnung (Spalten `*_de`).'::MARKDOWN,
+       'caution: Vor dem Vergleichen lesen'::MARKDOWN_TONE;
+
+SELECT 6::COL;
+SELECT 'Die Dashboards lesen einfache Parquet-Dateien. Richten Sie DuckDB auf dieselben Dateien:
+
+```sql
+SET VARIABLE root = ''<Datenordner>'';  -- der Ordner data/ dieser Seite
+-- wofür die Gesetzliche Krankenversicherung 2024 zahlt (Mrd. €)
+SELECT s.name, round(sum(c.mio) / 1000, 1) AS mrd_eur
+FROM read_parquet(getvariable(''root'') || ''/gar_cube.parquet'') c
+JOIN read_parquet(getvariable(''root'') || ''/gar_dims.parquet'') s
+  ON s.dim = ''service'' AND s.code = c.service AND s.level = 2
+WHERE c.year = 2024 AND c.payer = ''VSIKRANKGES01'' AND c.provider = ''TOTAL''
+GROUP BY ALL ORDER BY mrd_eur DESC;
+```
+
+Der Würfel enthält jede Ebene jeder Hierarchie (Ausgabenträger, Leistungsart, Einrichtung): Legen Sie jede Dimension auf eine Ebene fest (`''TOTAL''` oder die Codes einer `level` in `gar_dims`), sonst werden Summen doppelt gezählt.'::MARKDOWN,
+       'example: Selbst abfragen'::MARKDOWN_TONE;
+
+SELECT 6::COL;
+SELECT 'none'::TOOLBAR;
+SELECT 'none'::TOTALS;
+SELECT f.name AS "Feld" ::TABLE, f.value AS "Wert", 'Dieser Datenstand'::TITLE
+FROM (SELECT 'Erstellt (UTC)' AS name, built_at AS value, 1 AS o FROM meta
+      UNION ALL SELECT 'Gesundheitsausgaben, letztes Jahr', gar_last_year::VARCHAR, 2 FROM meta
+      UNION ALL SELECT 'Krankheitskosten, letztes Jahr', disease_last_year::VARCHAR, 3 FROM meta
+      UNION ALL SELECT 'GKV, letzter Zeitraum', gkv_last_period, 4 FROM meta
+      UNION ALL SELECT 'Länder, letztes Jahr', laender_last_year::VARCHAR, 5 FROM meta
+      UNION ALL SELECT 'Bundeshaushalt, letztes Jahr', budget_last_year::VARCHAR || ' (Entwurf)', 6 FROM meta
+      UNION ALL SELECT 'Dateien', len(files)::VARCHAR || ': ' || array_to_string(files, ', '), 7 FROM meta) f
+ORDER BY f.o;
+
+SELECT 6::COL;
+SELECT '- **Jedes Diagramm und jede Tabelle:** Fahren Sie mit der Maus darüber und klicken Sie auf **⤓**: Diagramme werden als PNG, Tabellen als CSV heruntergeladen.
+- **Ein Link genau auf diese Ansicht:** Jede Auswahl (Jahr, Ausgabenträger, Leistungsbereich) steht in der Adresszeile (`?v.…`); **Share** in der Werkzeugleiste kopiert sie.
+- **Zitieren:** *Gesundheitsausgaben Deutschland, Daten: Destatis (dl-de/by-2-0), BMG, BAS, GKV-Spitzenverband, PKV-Verband, bundeshaushalt.de, AG GGRdL, OECD (CC BY 4.0), Eurostat; Karte: © BKG (dl-de/by-2-0); Stand ' || strftime(strptime(built_at, '%Y-%m-%d %H:%M'), '%d.%m.%Y') || '.* Behalten Sie die Quellenangabe jeder Quelle bei, die Sie weiterverwenden.'::MARKDOWN,
+       'info: Weiterverwenden, teilen und zitieren'::MARKDOWN_TONE
+FROM meta;
+
+SELECT 12::COL;
+SELECT 'Daten erstellt am **' || strftime(strptime(built_at, '%Y-%m-%d %H:%M'), '%d.%m.%Y %H:%M') || ' UTC** · letzter GKV-Zeitraum ' || gkv_last_period || ' · Quellen siehe oben'::MARKDOWN, 'plain'::MARKDOWN_STYLE
+FROM meta;

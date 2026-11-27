@@ -1,0 +1,40 @@
+@import url("https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap");
+/* Linked after the theme on every page of the static site (scripts/build-site.sh).
+   anofox-visualization v2026.11.14 draws chart text at fixed sizes (ticks and
+   legends 8.8 px, axis titles 11 px) with no theme setting; these rules win over
+   the SVG font-size attributes. Legend entries (the texts with a style
+   attribute) are laid out for their size, so they grow less. */
+.panel-svg text[font-size="8.80"]:not([style]) { font-size: 12.5px; }
+.panel-svg text[font-size="8.80"][style] { font-size: 10.5px; }
+.panel-svg text[font-size="8.00"] { font-size: 11.5px; }
+.panel-svg text[font-size="7.50"] { font-size: 11px; }
+.panel-svg text[font-size="11.00"] { font-size: 13px; }
+
+/* The look of https://datazoode.github.io/anofox-visualization/ (colours, fonts and
+   palette in dashboards/theme.json, locked.json "theme"): Instrument Sans for text,
+   Instrument Serif for the page title, JetBrains Mono for small caps labels, a faint
+   48 px grid on the paper background, a translucent header with a hairline. */
+:root { --gz-grid: #0b5d5e10; --gz-nav-bg: rgba(246, 247, 245, .85); }
+.dark { --gz-grid: #6ed1c50d; --gz-nav-bg: rgba(11, 16, 16, .85); }
+body.published .dash {
+  background-color: var(--ax-bg);
+  background-image: linear-gradient(var(--gz-grid) 1px, transparent 1px),
+                    linear-gradient(90deg, var(--gz-grid) 1px, transparent 1px);
+  background-size: 48px 48px;
+  background-position: top;
+}
+.served-nav { background: var(--gz-nav-bg); backdrop-filter: saturate(1.4) blur(8px); box-shadow: none; }
+.served-nav a { font: 500 15px var(--ax-font-body); border-radius: 999px; padding: .35rem .9rem; }
+.served-nav a:not(.active):hover { background: var(--ax-pill-hover); }
+.served-nav-group { font: 500 11px 'JetBrains Mono', ui-monospace, monospace; letter-spacing: .25em; color: var(--ax-accent); }
+.dp-head .dp-title, .dp-title {
+  font-family: 'Instrument Serif', ui-serif, Georgia, serif; font-weight: 400;
+  font-size: 2.35rem; letter-spacing: -.01em; line-height: 1.1;
+}
+.dp-head { margin: .6rem 0 .5rem; }
+
+/* Small windows (e.g. 1366 x 768): a smaller page title, so a story step fits without scrolling */
+@media (max-height: 820px) {
+  .dp-head .dp-title, .dp-title { font-size: 1.7rem; }
+  .dp-head { margin: .3rem 0 .2rem; }
+}

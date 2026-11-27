@@ -1,0 +1,139 @@
+code,name
+A00-T98,Alle Krankheiten
+A00-B99,Infektiöse und parasitäre Krankheiten
+A00-A09,Infektiöse Darmkrankheiten
+A15-A19,Tuberkulose
+A30-A49,Sonstige bakterielle Krankheiten
+A80-A89,Virusinfektionen des Zentralnervensystems
+B15-B19,Virushepatitis
+B16,Akute Virushepatitis B
+B18,Chronische Virushepatitis
+B20-B24,HIV-Krankheit
+B35-B49,Mykosen
+C00-D48,Neubildungen (Krebs und gutartige Tumoren)
+C00-C97,Bösartige Neubildungen (Krebs)
+C00-C14,"Krebs von Lippe, Mundhöhle und Rachen"
+C15-C26,Krebs der Verdauungsorgane
+C16,Magenkrebs
+C18,Dickdarmkrebs
+C20,Enddarmkrebs
+C25,Bauchspeicheldrüsenkrebs
+C30-C39,Krebs der Atmungsorgane
+C33-C34,Lungen- und Bronchialkrebs
+C43-C44,Melanom und sonstiger Hautkrebs
+C50,Brustkrebs
+C51-C58,Krebs der weiblichen Geschlechtsorgane
+C53,Gebärmutterhalskrebs
+C60-C63,Krebs der männlichen Geschlechtsorgane
+C61,Prostatakrebs
+C64-C68,Krebs der Harnorgane
+C67,Harnblasenkrebs
+C81-C96,"Krebs des lymphatischen und blutbildenden Gewebes"
+C91-C95,Leukämie
+D10-D36,Gutartige Neubildungen
+D50-D90,Krankheiten des Blutes und des Immunsystems
+E00-E90,"Endokrine, Ernährungs- und Stoffwechselkrankheiten"
+E00-E07,Krankheiten der Schilddrüse
+E10-E14,Diabetes mellitus
+E65-E68,Adipositas
+F00-F99,Psychische und Verhaltensstörungen
+F00-F09,Organische psychische Störungen (inkl. Demenz)
+F00-F03,Demenz
+F10-F19,Störungen durch psychotrope Substanzen (Sucht)
+F20-F29,Schizophrenie und wahnhafte Störungen
+F20,Schizophrenie
+F30-F39,Affektive Störungen
+F32-F34,Depression
+F40-F48,"Neurotische, Belastungs- und somatoforme Störungen"
+F40-F41,Phobische und andere Angststörungen
+F45,Somatoforme Störungen
+F50-F59,Verhaltensauffälligkeiten mit körperlichen Störungen
+F50,Essstörungen
+F51,Nichtorganische Schlafstörungen
+F60-F69,Persönlichkeits- und Verhaltensstörungen
+G00-G99,Krankheiten des Nervensystems
+G20-G26,Extrapyramidale Krankheiten (inkl. Parkinson)
+G30-G32,Sonstige degenerative Krankheiten des Nervensystems
+G30,Alzheimer-Krankheit
+G40-G47,Episodische und paroxysmale Krankheiten
+G40-G41,Epilepsie
+G43,Migräne
+G47,Schlafstörungen
+G80-G83,Zerebrale Lähmung und Lähmungssyndrome
+H00-H59,Krankheiten des Auges
+H40-H42,Glaukom
+H53-H54,Sehstörungen und Blindheit
+H54,Blindheit und Sehbeeinträchtigung
+H60-H95,Krankheiten des Ohres
+H90-H95,Sonstige Krankheiten des Ohres
+H90-H91,Hörverlust
+I00-I99,Krankheiten des Kreislaufsystems
+I10-I15,Bluthochdruck
+I20-I25,Ischämische Herzkrankheiten
+I21,Akuter Herzinfarkt
+I22,Rezidivierender Herzinfarkt
+I30-I52,Sonstige Herzkrankheiten
+I50,Herzinsuffizienz
+I60-I61,Hirnblutung
+I60-I69,Zerebrovaskuläre Krankheiten
+I63,Hirninfarkt
+I64,"Schlaganfall, nicht näher bezeichnet"
+I69,Folgen einer zerebrovaskulären Krankheit
+I80-I89,Krankheiten der Venen und Lymphgefäße
+I83,Krampfadern der Beine
+J00-J99,Krankheiten des Atmungssystems
+J00-J06,Akute Infektionen der oberen Atemwege
+J09-J18,Grippe und Lungenentzündung
+J09-J11,Grippe
+J20-J22,Sonstige akute Infektionen der unteren Atemwege
+J40-J47,Chronische Krankheiten der unteren Atemwege (inkl. COPD)
+J45-J46,Asthma
+K00-K93,Krankheiten des Verdauungssystems
+K00-K14,"Krankheiten der Mundhöhle, Zähne und Kiefer"
+K02,Zahnkaries
+K03-6,Beläge auf den Zähnen
+K05,Gingivitis und Parodontitis
+K08-1,Zahnverlust
+K20-K31,"Krankheiten von Speiseröhre, Magen und Zwölffingerdarm"
+K40-K46,Hernien
+K50-K52,Nichtinfektiöse Darmentzündungen
+K50,Morbus Crohn
+K51,Colitis ulcerosa
+K70-K77,Krankheiten der Leber
+K80-K87,"Krankheiten von Gallenblase, Gallenwegen und Bauchspeicheldrüse"
+L00-L99,Krankheiten der Haut
+L20-L30,Dermatitis und Ekzem
+L40-L42,Psoriasis
+M00-M99,Krankheiten des Muskel-Skelett-Systems
+M05-M14,Entzündliche Gelenkerkrankungen (inkl. Rheuma)
+M15-M19,Arthrose
+M20-M25,Sonstige Gelenkkrankheiten
+M45-M54,Krankheiten der Wirbelsäule und des Rückens
+M47,Spondylose
+M54,Rückenschmerzen
+M70-M79,Sonstige Krankheiten des Weichteilgewebes
+M80-M85,Veränderungen der Knochendichte und -struktur
+M80-M82,Osteoporose
+N00-N99,Krankheiten des Urogenitalsystems
+N17-N19,Niereninsuffizienz
+N18,Chronische Nierenkrankheit
+N30-N39,Sonstige Krankheiten des Harnsystems
+N40-N51,Krankheiten der männlichen Geschlechtsorgane
+N46,Sterilität beim Mann
+N70-N77,Entzündliche Krankheiten der weiblichen Beckenorgane
+N80-N98,Nichtentzündliche Krankheiten des weiblichen Genitaltrakts
+N97,Sterilität der Frau
+O00-O99,"Schwangerschaft, Geburt und Wochenbett"
+P00-P96,Zustände mit Ursprung in der Perinatalperiode
+Q00-Q99,Angeborene Fehlbildungen
+R00-R99,Symptome und abnorme Befunde ohne Zuordnung
+S00-T98,Verletzungen und Vergiftungen
+S00-S09,Verletzungen des Kopfes
+S20-S29,Verletzungen des Thorax
+S40-S49,Verletzungen von Schulter und Oberarm
+S50-S59,Verletzungen von Ellenbogen und Unterarm
+S70-S79,Verletzungen von Hüfte und Oberschenkel
+S80-S89,Verletzungen von Knie und Unterschenkel
+U00-U99,Schlüsselnummern für besondere Zwecke (inkl. COVID-19)
+Z00-Z99,Faktoren der Inanspruchnahme des Gesundheitswesens
+Z30-Z39,"Fortpflanzung (Verhütung, Schwangerschaftsvorsorge)"

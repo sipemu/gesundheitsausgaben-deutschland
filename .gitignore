@@ -1,0 +1,9 @@
+node_modules/
+*.duckdb
+*.duckdb.wal
+.cache/
+site/
+data/
+shot-*.png
+target/
+__pycache__/

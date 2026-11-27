@@ -1,0 +1,15 @@
+create or replace macro bereich(label) as case
+  when regexp_matches(label, '(?i)zahn.*(und|mit).*zahnersa') then 'Zahnärzte inkl. Zahnersatz'
+  when regexp_matches(label, '(?i)^(summe |ausgaben (für )?)?zahnersatz( insgesamt)?$') then 'Zahnersatz'
+  when regexp_matches(label, '(?i)^(summe zahn[a-zä]*liche (behandlung|leistungen)|ausgaben (für )?zahnärzte( insgesamt)?)$') then 'Zahnärztliche Behandlung (ohne Zahnersatz)'
+  when regexp_matches(label, '(?i)^(summe ärztliche behandlung|ausgaben ärzte insgesamt)$') then 'Ärztliche Behandlung'
+  when regexp_matches(label, '(?i)^(summe |ausgaben )?arzneimittel( insgesamt)?$') then 'Arzneimittel'
+  when regexp_matches(label, '(?i)^(summe hilfsmittel(ausgaben)?|ausgaben hilfsmittel insgesamt)$') then 'Hilfsmittel'
+  when regexp_matches(label, '(?i)^(summe heilmittel(ausgaben)?|ausgaben heilmittel insgesamt|heilmittel insgesamt)$') then 'Heilmittel'
+  when regexp_matches(label, '(?i)^(summe krankenhaus(behandlung)?|ausgaben krankenhaus(behandlung)? insgesamt|leistungsausgaben im krankenhaus)$') then 'Krankenhausbehandlung'
+  when regexp_matches(label, '(?i)^(summe krankengeld|ausgaben (für )?krankengeld( insgesamt)?|krankengeld insgesamt)$') then 'Krankengeld'
+  when regexp_matches(label, '(?i)^(summe fahrkosten|ausgaben (für )?fahrkosten insgesamt|fahrkosten zusammen)$') then 'Fahrkosten'
+  when regexp_matches(label, '(?i)^(summe )?vorsorge- und reha') then 'Vorsorge- und Rehabilitationsleistungen'
+  when regexp_matches(label, '(?i)^(summe |ausgaben (für )?)?(schwangerschaft u(nd|\.) )?mutterschaft( insgesamt)?$') then 'Schwangerschaft und Mutterschaft'
+  when regexp_matches(label, '(?i)^(summe behandlung im ausland|ausgaben im ausland insgesamt)$') then 'Behandlung im Ausland'
+  else null end;

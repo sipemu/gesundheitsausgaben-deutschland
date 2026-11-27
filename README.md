@@ -1,0 +1,196 @@
+# Gesundheitsausgaben Deutschland
+
+Wohin das Geld im deutschen Gesundheitswesen fließt: wer zahlt, welche
+Einrichtungen es erhalten, für welche Leistungen und Krankheiten, wie sich die
+Ausgaben der gesetzlichen Krankenversicherung **2025 und 2026** entwickeln,
+warum die Ausgaben wachsen und wie Bundesländer und andere Staaten
+abschneiden. Dazu eine Geschichte in elf Kapiteln: **„Mehr als Alterung: Wie
+sich die Gesundheitsausgaben zusammensetzen“**.
+
+Alle Seiten sind reine SQL-Dateien, gerendert mit
+[anofox-visualization](https://github.com/DataZooDE/anofox-visualization)
+(Version in `dashboards/blueprint.json` festgelegt). Sie laufen im Browser auf
+DuckDB-Wasm, ohne Server: Die Site ist statisch, die Daten liegen als Parquet
+daneben.
+
+![Die Geschichte, Kapitel 1: Der Befund](docs/img/geschichte-befund.png)
+
+**Stand:** läuft lokal. Der Strict-Check ist auf allen 9 Seiten sauber, die
+statische Site ist in Chrome getestet. Es gibt noch keine CI und kein Hosting,
+siehe [Offen](#offen).
+
+## Die Geschichte
+
+Elf Kapitel, jeweils eine Bildschirmseite, mit „Next“/„Back“ oder den Nummern
+oben rechts. Ein Klick auf ein Diagramm öffnet die Dashboard-Seite, die tiefer
+geht.
+
+1. **Der Befund:** 538 Mrd. € im Jahr 2024, 12,3 % des BIP, Platz 3 der OECD
+   bei den Ausgaben je Einwohner.
+2. **Die naheliegende Erklärung:** das Altersprofil der Kosten je Kopf; Ältere
+   kosten ein Vielfaches der Jüngeren.
+3. **Was die Alterung rechnerisch erklärt:** Zerlegung des Wachstums
+   1992–2024 in Bevölkerung, Alterung und Rest.
+4. **Wohin das Mehr geht:** „Mehr Versorgung“ nach Leistungsart und Alter, mit
+   Verbraucher- oder Gesundheitspreisen.
+5. **Krankheiten und Krankenhaus:** welche Krankheitskapitel wachsen; Fälle und
+   Kosten je Fall im Krankenhaus.
+6. **Pflege:** Zerlegung der Pflegeausgaben in Alterung, Pflegequote und
+   Ausgaben je Pflegebedürftigem.
+7. **Pflege, Szenario „Trend 1999–2015 fortgesetzt“:** wie weit die
+   Pflegeausgaben über dem früheren Trend liegen (keine Kausalaussage).
+8. **Was das für die Gesamtausgaben bedeutet.**
+9. **Die GKV 2025 und 2026:** jüngste Quartalszahlen, Defizite, Zusatzbeiträge.
+10. **Ausblick bis 2035:** Szenarien, keine Vorhersage, mit der schwächsten
+    Annahme offen benannt.
+11. **Vorbehalte und Quellen.**
+
+![Die Geschichte, Kapitel 10: Ausblick bis 2035](docs/img/geschichte-ausblick.png)
+
+## Die Dashboard-Seiten
+
+![Dashboard, Übersicht](docs/img/dashboard-uebersicht.png)
+
+| Seite | Frage | Inhalt |
+|---|---|---|
+| **Einstieg** | Neu hier? | 6 Diagramme, Titel aus den Daten berechnet, jedes führt zu seiner Seite: wie viel, wer zahlt, wohin es fließt, welche Krankheiten, 2026 bisher, warum es wächst |
+| **Übersicht** (Startseite) | Wie viel 2025 und 2026, und wo wächst es? | Kennzahlen (Gesundheitsausgaben 2025 als Prognose, GKV 1. Hj. 2026, GKV-Schätzung 2026, Zusatzbeitrag, Bundeshaushalt, Saldo Gesundheitsfonds); Wachstum nach GKV-Bereich; Brücke des Anstiegs 2025; GKV je Quartal seit 2023; Ausgaben seit 1992; Saldo Kassen und Gesundheitsfonds |
+| **Geldflüsse** | Wer zahlt, welche Einrichtungen, welche Leistungen? | jedes Jahr 1992–2024 und jeder Ausgabenträger: Sankey Ausgabenträger → Einrichtung → Leistung; Drilldown-Treemap; Heatmaps „wer zahlt wofür“; Verlauf nach Ausgabenträger, Leistungsart und Einrichtung (Mrd. €, je Einwohner, % des BIP; in Preisen 2017 wahlweise mit Verbraucherpreisen oder mit dem Preisindex der Gesundheitsausgaben je Kategorie); Preisindex je Einrichtung seit 1992 |
+| **Krankheiten** | Welche Krankheiten, Altersgruppen, Patienten kosten am meisten? | ICD-10-Drilldown (21 Kapitel → 130 Gruppen), teuerste Diagnosen, Kosten je Kopf nach Alter und Geschlecht, Altersprofil je Kapitel, Einrichtungen je Kapitel, Veränderung 2015–2024 |
+| **Kassen und Haushalt** | Wie steht es um die Kassen? | GKV nach Bereichen (Tabelle, Quartale, Wachstums-Heatmap); Einnahmen des Gesundheitsfonds, Zusatzbeiträge aller Kassen, Finanzergebnis nach Kassenart, Schätzerkreis 2025–2027; Pflegeversicherung; private Krankenversicherung; Bundeshaushalt Gesundheit 2024–2027. Schalter „Werte“: nominal oder in Preisen 2017 (Verbraucherpreisindex; ab November 2026 und für 2027 mit der Herbstprojektion 2026 der Bundesregierung, mit * markiert) |
+| **Treiber und Ausblick** | Warum wachsen die Ausgaben, und welche Szenarien gibt es bis 2035? | *Demografie-Korrektur:* Altersprofil der Kosten (Bayes-Modell mit credentia), Altersstruktur-Index 1992–2045 (Bevölkerungsvarianten V1–V5), Ausgaben je Kopf nominal, altersbereinigt, alters- und preisbereinigt. *Mehr Versorgung:* das Plus 2015 → 2024 nach Leistungsart, Einrichtung, Alter und Krankheit, Schalter Verbraucher- oder Gesundheitspreise. *Ausblick bis 2035:* Treibermodell und 2000 simulierte Pfade für 60 Szenarien, Rückblick-Test, Zerlegung. Dazu Preise, Krankenhäuser, Pflege, Personal |
+| **Vergleich** | Bundesländer und Staaten | Karte und Rangfolge je Land (je Kopf, % des BIP, GKV je Versicherten), Finanzierung je Land; OECD: Anteil am BIP, Ausgaben und Lebenserwartung, Funktionen im EU-Vergleich, Selbstzahleranteil |
+| **Daten** | Woher, wie nachnutzen? | jede Quelle mit Zeitraum und Lizenz, Einschränkungen, ein DuckDB-Beispiel |
+
+Jeder Titel, der eine Aussage macht, berechnet sie aus den Daten. So bleibt
+er richtig, wenn neue Daten kommen.
+
+## Wie es gemacht ist
+
+```
+Rohdaten (Destatis, GBE-Bund, BMG, BAS, GKV-Spitzenverband, PKV-Verband, bundeshaushalt.de, Länder, OECD, Eurostat)
+   │  pipeline/fetch/<quelle>/   Abruf-Skripte und Notizen je Quelle
+   ▼
+.cache/raw/<quelle>/             Downloads und aufbereitete CSVs
+   │  pipeline/build.sh          DuckDB-SQL: säubern, vereinheitlichen, übersetzen
+   ▼
+data/v1/*.parquet                ein Datenstand (Würfel Ausgabenträger × Leistung × Einrichtung, Zeitreihen, Modelle)
+   │  pipeline/demography/       Bayes-Modelle und Simulationen mit credentia
+   ▼
+dashboards/*.sql, geschichte/    Seiten als SQL mit Annotationen (::BARCHART, ::TITLE, ::TAB, ::GUIDE_STEP …)
+   │  scripts/build-site.sh      anofox-visualization: dashboard --site
+   ▼
+site/                            statische Site; DuckDB-Wasm rechnet im Browser auf den Parquet-Dateien
+```
+
+- **Eine Seite ist eine SQL-Datei.** Jede Abfrage wird zu einem Diagramm. Rolle
+  und Darstellung stehen als Annotation an der Spalte, z. B.
+  `year ::XAXIS, round(bn, 1) ::BARCHART, '… Mrd. €' ::TITLE`. Schalter
+  (`::BUTTONS`, `::DROPDOWN`) setzen Variablen, die die Abfragen lesen.
+- **Die Geschichte** (`geschichte/geschichte.sql`) ist eine Seite mit
+  `::GUIDE_STEP`-Kapiteln. Sie nutzt dieselben Daten und Definitionen wie die
+  Dashboards.
+- **Eigene Berechnungen:** Altersprofil und Altersstruktur-Korrektur,
+  Treibermodell und Szenarien, Versteilerung, Aufteilung von „Mehr Versorgung“,
+  Zerlegung der Pflegeausgaben und die Preisbereinigung. Formeln, Dateien und
+  Ergebnisse beschreibt [docs/methoden.md](docs/methoden.md). Die Modelle
+  rechnet credentia (Bayes-Modelle, Message Passing; das Repository ist
+  privat, `scripts/fetch-credentia.sh` braucht Lesezugriff).
+- **Bezugsjahr 2017** für alle bereinigten Sichten (Altersstruktur, Preise,
+  Bevölkerung). Es steht in `pipeline/demography/run.sh` (`BASE_YEAR`) und oben
+  in `dashboards/flows.sql`, `dashboards/drivers.sql` und
+  `geschichte/geschichte.sql`; die Werte müssen gleich bleiben.
+- **Zwei Preisbereinigungen:** mit dem Verbraucherpreisindex (Kaufkraft) oder
+  mit dem Preisindex der Gesundheitsausgaben von Destatis (Menge an Leistungen).
+  Die Gesundheitspreise stiegen langsamer: 1992–2024 +49 % gegenüber +84 %. In
+  Gesundheitspreisen ist das Mengenwachstum deshalb größer.
+- **Der Ausblick zeigt Szenarien.** Der Achsenabschnitt des Treibermodells
+  („mehr Versorgung je Person“, rund 2 % je Jahr 1994–2024) ist ein Rest, kein
+  Mechanismus. Er enthält einmalige Sprünge (Pflegereform 2017, Pflegebudget
+  2020, Pandemie) und den Teil der Inflation, der nicht durchgereicht wird.
+  Deshalb ist er wählbar (0, 1, 2 % je Jahr oder „Trend 1994–2024
+  fortgesetzt“). Ein Rückblick-Test (geschätzt bis 2014, simuliert 2015–2024)
+  traf nur 4 von 10 Jahren.
+
+```
+pipeline/build.sh         .cache/raw -> data/v1 (über data/v1.tmp):
+  build_destatis.sql        gar_cube, gar_dims, dis_*, icd_chapters, hospitals, care, staff, macro, cpi, estimates
+  build_cpi_monthly.sql     cpi_monthly (Monatsindex, fortgeschrieben mit der Projektion der Bundesregierung)
+  build_gkv.sql             gkv_quarterly, gkv_finance, gkv_fonds, gkv_forecast, gkv_keyfigures, gkv_rates, spv_years, pkv_years
+  build_bund.sql            bund_titel
+  build_regional.sql        laender_total, laender_payer, laender_gkv
+  build_intl.sql            intl_totals, intl_function, intl_financing
+  build_gbe.sql             gar_real (preisbereinigte Gesundheitsausgaben, Preisindex)
+  demography/run.sh         demo_*, sim_*, steep_*: Altersstruktur-Korrektur, Versteilerung, Ausblick (credentia)
+  translate.sql             deutsche Kategorienamen (i18n_de.csv)
+  meta.sql                  meta.json (Build-Zeit, Abdeckung)
+dashboards/*.sql          die 8 Dashboard-Seiten; blueprint.json (Versionen), locked.json (Optionen)
+dashboards/theme.json     Erscheinungsbild; dashboards/site.css: Schriften, Kopf, Raster
+geschichte/               die Geschichte (11 Kapitel, je eine Bildschirmseite)
+scripts/check.sh          dashboard --check --strict auf jeder Seite
+scripts/build-site.sh     dashboard --site -> site/ (statisch, unter /gesundheit/)
+scripts/preview.sh        beide Sites bauen und unter http://127.0.0.1:8106/gesundheit/ zeigen
+```
+
+- **Einheiten:** Mio. € in den Dateien (`mio`), Mrd. € auf den Seiten.
+- **Der Würfel** (`gar_cube`) enthält jede Ebene jedes Baums. Jede Dimension
+  muss auf eine Ebene festgelegt werden (`gar_dims.level`), sonst zählen
+  Summen doppelt.
+- **GKV-Veränderungsraten** sind je Versicherten, wie das BMG sie
+  veröffentlicht; einzelne Quartale sind Differenzen zweier kumulierter
+  (vorläufiger) Veröffentlichungen.
+
+## Lokal ausführen
+
+Die Daten sind nicht im Repository; sie werden aus den Quellen abgerufen und
+gebaut.
+
+```sh
+# Rohdaten: siehe pipeline/fetch/*/NOTES.md (Destatis: pipeline/fetch/destatis/fetch_genesis.py <tabelle> …)
+scripts/fetch-tools.sh                 # anofox-visualization (CLI und Web-App) in der festgelegten Version
+scripts/fetch-credentia.sh             # credentia für die Modelle (pipeline/demography; privates Repository)
+pipeline/build.sh                      # braucht DuckDB (Standard .cache/tools/duckdb-v1.5.6/duckdb, sonst duckdb im PATH)
+DUCKDB=.cache/tools/duckdb-v1.5.6/duckdb scripts/check.sh
+scripts/preview.sh                     # http://127.0.0.1:8106/gesundheit/ und /gesundheit/geschichte/
+```
+
+Wer die Sites von Hand baut: zuerst die Dashboards (`scripts/build-site.sh`),
+dann die Geschichte (`scripts/build-site.sh --blueprint geschichte --out
+site/geschichte --base /gesundheit/geschichte/`). Der erste Befehl leert
+`site/`.
+
+## Datenquellen
+
+| Quelle | Was | Zeitraum | Lizenz / Nutzung |
+|---|---|---|---|
+| Destatis GENESIS 23611 | Gesundheitsausgaben, Ausgabenträger × Leistungsart × Einrichtung | 1992–2024 (2025: Projektion aus Pressemitteilung 115/2026, `pipeline/estimates.csv`) | dl-de/by-2-0 |
+| Destatis über GBE-Bund, „Gesundheitsausgaben, preisbereinigt“ (erstmals Juli 2026, Pressemitteilung 259/2026; nicht in GENESIS) | Ausgaben in jeweiligen Preisen und preisbereinigt (verkettet, 2020 = 100) nach Ausgabenträger, Leistungsart, Einrichtung → Preisindex | 1992–2024 | dl-de/by-2-0 (Datenhalter Destatis; Lizenz noch zu bestätigen) |
+| Destatis 23631 | Krankheitskosten nach ICD-10, Alter, Geschlecht, Einrichtung | 2015, 2020, 2023, 2024 | dl-de/by-2-0 |
+| Destatis 23111, 23121, 22421, 23621, 61111, 12411, 12421, 81000 | Krankenhäuser, Pflege, Personal, Preise (Jahr und Monat), Bevölkerung, BIP | bis 2025 bzw. Oktober 2026 | dl-de/by-2-0 |
+| BMWE, Herbstprojektion 2026 (8.10.2026) | Verbraucherpreise 2026 und 2027 (+2,7 %, +3,0 %) | 2026–2027 | Zahlen zitiert |
+| BMG KV45 / KJ1 | GKV nach Bereichen, quartalsweise (kumuliert) und endgültig | 2023 Q1 – 2026 1. Hj. | unverändert mit Quellenangabe |
+| BAS, Schätzerkreis (14.10.2026) | GKV-Schätzung 2026/2027 | 2025–2027 | Zahlen zitiert, PDFs nicht weitergegeben |
+| GKV-Spitzenverband, BMG | Zusatzbeiträge je Kasse, Finanzergebnisse | 2025–2026 | Quellenangabe |
+| BMG | Finanzen der Pflegeversicherung | 1995–2025 | unverändert mit Quellenangabe |
+| PKV-Verband, Zahlenportal | Leistungen der privaten Krankenversicherung | 2015–2025 | Quellenangabe |
+| bundeshaushalt.de | Einzelplan 15, Sondervermögen Kap. 6093 | 2024–2027 (Entwurf) | amtliche Daten, frei |
+| AG GGRdL / Regionaldatenbank | Ausgaben je Land, Ausgabenträger, GKV je Versicherten | 2008–2024 | Wiedergabe mit Quellenangabe |
+| BKG, VG2500 | Ländergrenzen für die Karte | – | dl-de/by-2-0 |
+| OECD, Eurostat | internationaler Vergleich | 2000–2025 | CC BY 4.0 bzw. freie Nachnutzung mit Quellenangabe |
+
+Abruf, genaue Befehle, Besonderheiten und Lizenztexte je Quelle stehen in
+`pipeline/fetch/<quelle>/NOTES.md`.
+
+**Nicht verwendet:** die DKG-Umfrage zu den Investitionsfördermitteln der
+Länder. Die DKG erlaubt keine Veröffentlichung ohne Genehmigung.
+
+## Offen
+
+- [ ] **KV45 Q1–3 2026** (BMG, Anfang Dezember 2026 erwartet): Datei nach `.cache/raw/gkv/kv45/`, gkv-Skripte und `pipeline/build.sh` neu laufen lassen; alle Seiten folgen dem jüngsten Zeitraum.
+- [ ] Endgültige Gesundheitsausgaben 2025 von Destatis (Frühjahr 2027) ersetzen die Projektion in `pipeline/estimates.csv`.
+- [ ] Lizenz der GBE-Bund-Tabelle bestätigen (dl-de/by-2-0 angenommen).
+- [ ] Abruf durchgängig reproduzierbar machen (ein `pipeline/fetch.sh`); heute laufen die Skripte in `pipeline/fetch/` je Quelle.
+- [ ] Destatis: Die anonyme Web-API hinter GENESIS-Online ist nicht dokumentiert; stabil ist ein kostenloses GENESIS-Konto mit Token.
+- [ ] DKG um Genehmigung für die Investitionsfördermittel der Länder bitten.
+- [ ] CI (Strict-Check und Site-Build auf einem kleinen Demo-Datenstand) und Hosting.
+- [ ] Im Renderer: abgeschnittene Beschriftungen oben in Wasserfall-Diagrammen; einige englische Bedienelemente („10 / page“).
