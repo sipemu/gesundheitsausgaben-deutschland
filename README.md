@@ -1,5 +1,11 @@
 # Gesundheitsausgaben Deutschland
 
+**[→ Die Geschichte lesen: „Mehr als Alterung“](https://sipemu.github.io/gesundheit/geschichte/)** ·
+**[→ Zu den Dashboards](https://sipemu.github.io/gesundheit/)**
+(GitHub Pages, Datenstand November 2026)
+
+[![Die Geschichte, Kapitel 1: Der Befund](docs/img/geschichte-befund.png)](https://sipemu.github.io/gesundheit/geschichte/)
+
 Wohin das Geld im deutschen Gesundheitswesen fließt: wer zahlt, welche
 Einrichtungen es erhalten, für welche Leistungen und Krankheiten, wie sich die
 Ausgaben der gesetzlichen Krankenversicherung **2025 und 2026** entwickeln,
@@ -12,12 +18,6 @@ Alle Seiten sind reine SQL-Dateien, gerendert mit
 (Version in `dashboards/blueprint.json` festgelegt). Sie laufen im Browser auf
 DuckDB-Wasm, ohne Server: Die Site ist statisch, die Daten liegen als Parquet
 daneben.
-
-![Die Geschichte, Kapitel 1: Der Befund](docs/img/geschichte-befund.png)
-
-**Online:** [Dashboards](https://sipemu.github.io/gesundheit/) ·
-[Geschichte](https://sipemu.github.io/gesundheit/geschichte/) (GitHub Pages,
-Branch `gh-pages`, Datenstand November 2026).
 
 **Stand:** Der Strict-Check ist auf allen 9 Seiten sauber, die statische Site
 ist in Chrome getestet. Die Site wird lokal gebaut und als Ganzes nach
