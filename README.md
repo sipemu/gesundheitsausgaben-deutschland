@@ -1,8 +1,9 @@
 # Gesundheitsausgaben Deutschland
 
-**[→ Die Geschichte lesen: „Mehr als Alterung“](https://sipemu.github.io/gesundheitsausgaben-deutschland/geschichte/)** ·
-**[→ Zu den Dashboards](https://sipemu.github.io/gesundheitsausgaben-deutschland/)**
-(GitHub Pages, Datenstand November 2026)
+- **[→ Die Geschichte lesen: „Mehr als Alterung“](https://sipemu.github.io/gesundheitsausgaben-deutschland/geschichte/)**
+- **[→ Zu den Dashboards](https://sipemu.github.io/gesundheitsausgaben-deutschland/)**
+
+GitHub Pages, Datenstand November 2026.
 
 [![Die Geschichte, Kapitel 1: Der Befund](docs/img/geschichte-befund.png)](https://sipemu.github.io/gesundheitsausgaben-deutschland/geschichte/)
 
