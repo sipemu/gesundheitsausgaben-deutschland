@@ -15,9 +15,14 @@ daneben.
 
 ![Die Geschichte, Kapitel 1: Der Befund](docs/img/geschichte-befund.png)
 
-**Stand:** läuft lokal. Der Strict-Check ist auf allen 9 Seiten sauber, die
-statische Site ist in Chrome getestet. Es gibt noch keine CI und kein Hosting,
-siehe [Offen](#offen).
+**Online:** [Dashboards](https://sipemu.github.io/gesundheit/) ·
+[Geschichte](https://sipemu.github.io/gesundheit/geschichte/) (GitHub Pages,
+Branch `gh-pages`, Datenstand November 2026).
+
+**Stand:** Der Strict-Check ist auf allen 9 Seiten sauber, die statische Site
+ist in Chrome getestet. Die Site wird lokal gebaut und als Ganzes nach
+`gh-pages` geschoben (siehe [Veröffentlichen](#veröffentlichen)); eine CI gibt
+es noch nicht.
 
 ## Die Geschichte
 
@@ -159,12 +164,23 @@ dann die Geschichte (`scripts/build-site.sh --blueprint geschichte --out
 site/geschichte --base /gesundheit/geschichte/`). Der erste Befehl leert
 `site/`.
 
+## Veröffentlichen
+
+Die gebaute Site (`site/`, mit den Parquet-Dateien) liegt im Branch `gh-pages`;
+GitHub Pages zeigt sie unter `/gesundheit/`, dem Pfad, für den
+`scripts/build-site.sh` baut.
+
+```sh
+scripts/build-site.sh && scripts/build-site.sh --blueprint geschichte --out site/geschichte --base /gesundheit/geschichte/
+scripts/publish-pages.sh               # site/ als neuer Commit nach gh-pages
+```
+
 ## Datenquellen
 
 | Quelle | Was | Zeitraum | Lizenz / Nutzung |
 |---|---|---|---|
 | Destatis GENESIS 23611 | Gesundheitsausgaben, Ausgabenträger × Leistungsart × Einrichtung | 1992–2024 (2025: Projektion aus Pressemitteilung 115/2026, `pipeline/estimates.csv`) | dl-de/by-2-0 |
-| Destatis über GBE-Bund, „Gesundheitsausgaben, preisbereinigt“ (erstmals Juli 2026, Pressemitteilung 259/2026; nicht in GENESIS) | Ausgaben in jeweiligen Preisen und preisbereinigt (verkettet, 2020 = 100) nach Ausgabenträger, Leistungsart, Einrichtung → Preisindex | 1992–2024 | dl-de/by-2-0 (Datenhalter Destatis; Lizenz noch zu bestätigen) |
+| Destatis über GBE-Bund, „Gesundheitsausgaben, preisbereinigt“ (erstmals Juli 2026, Pressemitteilung 259/2026; nicht in GENESIS) | Ausgaben in jeweiligen Preisen und preisbereinigt (verkettet, 2020 = 100) nach Ausgabenträger, Leistungsart, Einrichtung → Preisindex | 1992–2024 | © Destatis, Nutzungsbedingungen von GBE-Bund: Weiterverbreitung mit Quellenangabe erlaubt, auch gewerblich; Änderungen kennzeichnen (hier: als Berechnungsgrundlage verwendet, Index umbasiert) |
 | Destatis 23631 | Krankheitskosten nach ICD-10, Alter, Geschlecht, Einrichtung | 2015, 2020, 2023, 2024 | dl-de/by-2-0 |
 | Destatis 23111, 23121, 22421, 23621, 61111, 12411, 12421, 81000 | Krankenhäuser, Pflege, Personal, Preise (Jahr und Monat), Bevölkerung, BIP | bis 2025 bzw. Oktober 2026 | dl-de/by-2-0 |
 | BMWE, Herbstprojektion 2026 (8.10.2026) | Verbraucherpreise 2026 und 2027 (+2,7 %, +3,0 %) | 2026–2027 | Zahlen zitiert |
@@ -188,9 +204,8 @@ Länder. Die DKG erlaubt keine Veröffentlichung ohne Genehmigung.
 
 - [ ] **KV45 Q1–3 2026** (BMG, Anfang Dezember 2026 erwartet): Datei nach `.cache/raw/gkv/kv45/`, gkv-Skripte und `pipeline/build.sh` neu laufen lassen; alle Seiten folgen dem jüngsten Zeitraum.
 - [ ] Endgültige Gesundheitsausgaben 2025 von Destatis (Frühjahr 2027) ersetzen die Projektion in `pipeline/estimates.csv`.
-- [ ] Lizenz der GBE-Bund-Tabelle bestätigen (dl-de/by-2-0 angenommen).
 - [ ] Abruf durchgängig reproduzierbar machen (ein `pipeline/fetch.sh`); heute laufen die Skripte in `pipeline/fetch/` je Quelle.
 - [ ] Destatis: Die anonyme Web-API hinter GENESIS-Online ist nicht dokumentiert; stabil ist ein kostenloses GENESIS-Konto mit Token.
 - [ ] DKG um Genehmigung für die Investitionsfördermittel der Länder bitten.
-- [ ] CI (Strict-Check und Site-Build auf einem kleinen Demo-Datenstand) und Hosting.
+- [ ] CI (Strict-Check und Site-Build auf einem kleinen Demo-Datenstand).
 - [ ] Im Renderer: abgeschnittene Beschriftungen oben in Wasserfall-Diagrammen; einige englische Bedienelemente („10 / page“).

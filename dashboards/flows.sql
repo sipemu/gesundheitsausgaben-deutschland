@@ -382,5 +382,5 @@ SELECT year ::XAXIS, s ::CATEGORY, round(ix, 1) ::LINECHART, 'none'::POINTS, '{x
 FROM pix ORDER BY year, s;
 
 SELECT 12::COL;
-SELECT 'Quelle: Statistisches Bundesamt (Destatis), Gesundheitsausgabenrechnung, GENESIS-Online-Tabelle 23611-0004, Preisindex der Gesundheitsausgaben über www.gbe-bund.de, Datenlizenz Deutschland – Namensnennung 2.0. Letztes Jahr **' || getvariable('last_year') || '**; die Schätzung für 2025 und das Jahr 2026 finden Sie unter [Übersicht](/d/overview).'::MARKDOWN,
+SELECT 'Quelle: Statistisches Bundesamt (Destatis), Gesundheitsausgabenrechnung, GENESIS-Online-Tabelle 23611-0004, Datenlizenz Deutschland – Namensnennung 2.0; Preisindex: Statistisches Bundesamt, Gesundheitsausgaben, preisbereinigt, Gesundheitsberichterstattung des Bundes (www.gbe-bund.de, abgerufen 27.11.2026), als Berechnungsgrundlage verwendet (2017 = 100). Letztes Jahr **' || getvariable('last_year') || '**; die Schätzung für 2025 und das Jahr 2026 finden Sie unter [Übersicht](/d/overview).'::MARKDOWN,
        'plain'::MARKDOWN_STYLE;

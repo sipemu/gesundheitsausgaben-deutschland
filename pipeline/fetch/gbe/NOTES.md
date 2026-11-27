@@ -35,7 +35,13 @@ the other measures, years unsorted, numbers with `.` thousands separator and `,`
 end). `gbe-1037.tidy.csv`: the same values flat, UTF-8 (`line, depth, label, measure, year, value`), read by
 `pipeline/build_gbe.sql` → `gar_real.parquet`.
 
-**Licence.** GBE-Bund states no licence of its own; the data holder is the Statistisches Bundesamt, whose data are under
-Datenlizenz Deutschland – Namensnennung – Version 2.0 (dl-de/by-2-0, https://www.govdata.de/dl-de/by-2-0).
-**Attribution:** "Quelle: Statistisches Bundesamt (Destatis), Gesundheitsausgabenrechnung, Gesundheitsausgaben
-preisbereinigt, www.gbe-bund.de, Abruf 27.11.2026".
+**Licence (checked 2026-11-27).** GBE-Bund has its own terms in its Impressum
+(https://www.gbe-bund.de/gbe/isgbe.impressum?p_uid=gast&p_sprache=D, section "Copyright"), not dl-de/by-2-0:
+"© Statistisches Bundesamt (Destatis), 2026. Vervielfältigung und Verbreitung, auch auszugsweise, mit Quellenangabe
+gestattet." Reuse is allowed for non-commercial and commercial purposes, in any form, without asking; a source
+note is required (citation recommendation: isgbe.zitationsempfehlungen). Changes, cuts or new presentations must
+be marked, or the source note must say the data were changed, used only as a basis for calculation, or shown in
+altered form. We rebase the index (2020 → 2017 = 100) and derive deflators, so we say so.
+**Attribution:** "Statistisches Bundesamt (2026). Gesundheitsausgaben, preisbereinigt. Gesundheitsberichterstattung
+des Bundes (GBE). Verfügbar unter: https://www.gbe-bund.de (Abgerufen: 27.11.2026); als Berechnungsgrundlage
+verwendet (Preisindex umbasiert)".

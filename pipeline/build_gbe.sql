@@ -2,8 +2,8 @@
 -- PD26_259), nur im Informationssystem der Gesundheitsberichterstattung des Bundes (GBE-Bund,
 -- Tabelle „Gesundheitsausgaben, preisbereinigt“, Indikator 1037), nicht in GENESIS-Online.
 -- Fetched by .cache/raw/gbe/fetch_gbe.py (copy in pipeline/fetch/gbe/, see NOTES.md there).
--- Licence: Datenhalter Statistisches Bundesamt; Datenlizenz Deutschland – Namensnennung – Version 2.0;
--- "Statistisches Bundesamt (Destatis), Gesundheitsausgabenrechnung, über www.gbe-bund.de".
+-- Licence: GBE-Bund terms (Impressum, "Copyright"): © Statistisches Bundesamt (Destatis); reproduction and
+-- distribution with source note allowed, also commercially; changes must be marked (see NOTES.md).
 --
 -- In:  <raw>/gbe/gbe-1037.tidy.csv (line, depth, label, measure, year, value; value as printed:
 --      '.' thousands separator, ',' decimal comma, '-' = no value)
