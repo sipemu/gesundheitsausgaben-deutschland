@@ -15,7 +15,7 @@
 #   intl/      build_intl.sql      OECD and Eurostat comparison
 #   gbe/       build_gbe.sql       price-adjusted health spending and health price index (Destatis via GBE-Bund)
 #   then build_cpi_monthly.sql: monthly CPI (61111-0002) plus the BMWE projection (estimates.csv) -> cpi_monthly.parquet
-#   then care_break.sh: Pflege vorher/nachher (care_std, care_break_*), and demography/run.sh: age-structure correction and outlook with credentia (demo_*.parquet)
+#   then care_break.sh: Pflege vorher/nachher (care_std, care_break_*), build_care_reform.sql: PSG II 2016 → 2018 (care_reform*), and demography/run.sh: age-structure correction and outlook with credentia (demo_*.parquet)
 # then translate.sql (German category names from i18n_de.csv) and
 # writes <out>/meta.json (build time, files, coverage per source).
 # Environment: DUCKDB (a DuckDB CLI; default .cache/tools/duckdb-v1.5.6/duckdb, else `duckdb`).
@@ -53,6 +53,11 @@ if [ -f "$RAW/destatis/22421-0001.csv" ] && [ -f "$TMP/spv_years.parquet" ]; the
   # Pflege vorher/nachher (PSG II 2017): altersstandardisierte Quote und Trend 1999–2015 (credentia)
   echo "== care break"
   DUCKDB="$DUCKDB" "$HERE/care_break.sh" --raw "$RAW" --out "$TMP"
+fi
+# Pflegereform 2017 (PSG II): Sprung der SPV-Leistungsausgaben 2016 → 2018 zerlegt (BMG-Empfängerstatistik, Leistungsbeträge)
+if [ -f "$RAW/gkv/spv_empfaenger_leistungsart.csv" ] && [ -f "$TMP/spv_years.parquet" ] && [ -f "$RAW/destatis/12411-0005.csv" ]; then
+  echo "== care reform"
+  "$DUCKDB" -cmd "SET VARIABLE raw = '$RAW'; SET VARIABLE out = '$TMP'; SET VARIABLE betraege_csv = '$HERE/spv_leistungsbetraege.csv';" -f "$HERE/build_care_reform.sql" </dev/null
 fi
 # Demografie-Korrektur und Ausblick (credentia), when the population tables are there
 if [ -f "$RAW/destatis/12421-0002.csv" ]; then

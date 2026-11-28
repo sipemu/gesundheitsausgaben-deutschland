@@ -19,6 +19,7 @@ python3 scripts/schaetztableau_to_csv.py schaetzerkreis/20261015_Schaetztableau_
 python3 scripts/krankenkassenliste_to_csv.py <pdf> <csv>   # once per snapshot, then union (see zusatzbeitrag_kassen.csv)
 python3 scripts/km1_to_long.py                             # -> km1_mitglieder_versicherte_long.csv
 python3 scripts/spv_finanzen_to_long.py                    # -> spv_finanzentwicklung_jahre.csv
+python3 scripts/spv_empfaenger_to_long.py                  # -> spv_empfaenger_*.csv, spv_antraege.csv (section 5a)
 python3 scripts/pkv_export_to_long.py                      # -> pkv_versicherungsleistungen.csv
 python3 scripts/gamsi_to_csv.py gamsi/Bundesbericht_GAmSi_202608.pdf gamsi_bund_2026-01_bis_08.csv
 ```
@@ -235,6 +236,44 @@ I deleted `kj1-10-Jahre.xls`, which was linked on the page: it is a 2009/2010 fi
   in the GKV-SV press release of 31.08.2026 (`spv/gkvsv_pm_2302400_alarmstufe_rot.html/.txt`): H1-2026 deficit
   770 Mio, spending +11 %, contribution revenue +3.9 %, expected 2026 deficit 4.4 Mrd despite a 3.2 Mrd federal
   loan, and about 7.5 Mrd expected for 2027. These are in `gkv_eckwerte_manuell.csv`.
+
+## 5a. Soziale Pflegeversicherung: Leistungsempfänger, Anträge, Pflegereform 2017
+
+Fetched 2026-11-28 with sequential `curl -sSL -A "Mozilla/5.0"` (1 s apart) into `spv/reform/`. Source page:
+https://www.bundesgesundheitsministerium.de/themen/pflege/pflegeversicherung-zahlen-und-fakten.html
+Files: `https://www.bundesgesundheitsministerium.de/fileadmin/Dateien/3_Downloads/Statistiken/Pflegeversicherung/<dir>/<file>`.
+Licence: BMG, as above (cite unchanged with source; derived figures marked as own calculation). Statistik: Geschäftsstatistik der Pflegekassen.
+
+| file (spv/reform/) | dir | content |
+|---|---|---|
+| 04-Leistungsempfaenger-der-sozialen-PV-nach-Pflegestufen-und-Pflegegraden-bis-2025.xlsx | Leistungsempfaenger | Jahresende: Stufe I–III ambulant/stationär 1995–2016; Grad 1–5 ambulant/stationär/Behinderteneinrichtungen 2017–2025, plus "darunter Überleitungsfälle" |
+| 05-Leistungsempfaenger-der-sozialen-PV-nach-Altersgruppen-bis-2025.xlsx | Leistungsempfaenger | Jahresende nach 8 Altersgruppen, 1995–2025 |
+| Leistungsarten_2016.pdf | Leistungsempfaenger | Jahresdurchschnitt 2016, Leistungsart × Stufe 0 / I / I erhöhter Betrag / II / II erhöht / III / Härtefälle |
+| Leistungsarten-und-Pflegegraden_2017.pdf | Leistungsempfaenger | Jahresdurchschnitt 2017, Leistungsart × Pflegegrad |
+| Leistungsempfaenger-nach-Leistungsarten-und-Pflegegraden.pdf / .xlsx | Leistungsempfaenger | **PDF = Jahresdurchschnitt 2018, xlsx = 2019** (same file name, different years) |
+| Leistungsarten_2015.pdf, 2015.pdf, 2016.pdf, insgesamt_2017.pdf, Leistungsempfaenger-nach-Altersgruppen-und-Pflegegraden-insgesamt_2018.pdf | Leistungsempfaenger | raw only (age × Stufe/Grad at year end; not parsed) |
+| 01-Erledigung-der-Antraege-auf-Feststellung-der-Pflegebeduerftigkeit-SPV-2025.xlsx | Antragsstatistik | Anträge gestellt/erledigt/bewilligt/abgelehnt, Bewilligungsquote 1995–2025; bewilligte nach Stufe (–2016) / Grad (2017–) |
+| Zahlen-Fakten_Pflegeversicherung.pdf | Zahlen_und_Fakten | fact sheet (same as spv/) |
+| Evaluationsbericht_18c_SGB_XI.pdf | https://www.bundesgesundheitsministerium.de/fileadmin/Dateien/3_Downloads/P/Pflegebeduerftigkeitsbegriff_Evaluierung/Evaluationsbericht_18c_SGB_XI.pdf | Evaluation nach § 18c Abs. 2 SGB XI, Zusammenfassung (Jan. 2020): only cited for plausibility (S. 17 f., 50–52, 56, 60) |
+
+Tidy CSVs (`python3 scripts/spv_empfaenger_to_long.py`, needs `pdftotext` and `openpyxl`; checks that the Stufen/Grade
+add up to the published "Insgesamt"):
+* `spv_empfaenger_leistungsart.csv`: year (2016–2018), leistungsart, klasse ('0','I','I+','II','II+','III','H' | 'PG1'…'PG5'), recipients.
+* `spv_empfaenger_jahresende.csv`: year, setting (ambulant | stationaer | behinderteneinrichtung), klasse, recipients, ueberleitung.
+* `spv_empfaenger_alter.csv`: year, age_group, age_from, age_to, recipients.
+* `spv_antraege.csv`: year, gestellt, erledigt, bewilligt, abgelehnt, sonstig, bewilligungsquote.
+
+Quirks:
+* Recipient counts are "errechnet aufgrund der Leistungstagestatistik" (Jahresdurchschnitt) and include multiple counts
+  (Tagespflege, Verhinderungspflege, Behindertenheime are drawn alongside Pflegegeld). From 2017 ambulant rows exclude
+  Pflegegrad 1 (no entitlement to those Leistungsarten). 2017 adds a row "Stundenweise Verhinderungspflege".
+* The 2016 table shows eA ("erhöhter Betrag") only where the amount differed: ambulant Stufe 0/I/II for Pflegegeld,
+  Sachleistung, Kombination, Verhinderungspflege; not for Stufe III, Tagespflege, Kurzzeitpflege or Heime.
+* Year-end tables by Stufe exclude "Stufe 0"; Behinderteneinrichtungen only from 2019 separately.
+* Not fetched: Medizinischer Dienst Bund, Begutachtungsstatistik (the BMG Antragsstatistik covers approvals by grade);
+  Destatis Sozialhilfe 22111/22121 (Hilfe zur Pflege is cited from the evaluation instead).
+* Legal amounts per Stufe/Grad are hand-entered with their § in `pipeline/spv_leistungsbetraege.csv` (SGB XI in the
+  versions of PSG I, valid 2015–2016, and PSG II, valid from 2017).
 
 ## 6. PKV
 

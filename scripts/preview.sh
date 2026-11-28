@@ -23,6 +23,6 @@ if [ "$BUILD" = 1 ]; then
 fi
 ROOT="$(mktemp -d)"
 trap 'rm -rf "$ROOT"' EXIT
-ln -s "$REPO/site" "$ROOT/gesundheit"
+ln -s "$REPO/site" "$ROOT/gesundheitsausgaben-deutschland"
 echo "preview: http://127.0.0.1:$PORT/gesundheitsausgaben-deutschland/  (Ctrl-C stops)"
 python3 -m http.server "$PORT" --bind 127.0.0.1 --directory "$ROOT"

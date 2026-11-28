@@ -1,0 +1,50 @@
+leistung,klasse,gilt_ab,eur_monat,rechtsgrundlage
+Pflegegeld,0,2015-01-01,123,§ 123 Abs. 2 SGB XI i. d. F. des PSG I (nur erheblich eingeschränkte Alltagskompetenz)
+Pflegegeld,I,2015-01-01,244,§ 37 Abs. 1 SGB XI i. d. F. des PSG I
+Pflegegeld,I+,2015-01-01,316,§ 123 Abs. 3 SGB XI i. d. F. des PSG I
+Pflegegeld,II,2015-01-01,458,§ 37 Abs. 1 SGB XI i. d. F. des PSG I
+Pflegegeld,II+,2015-01-01,545,§ 123 Abs. 4 SGB XI i. d. F. des PSG I
+Pflegegeld,III,2015-01-01,728,§ 37 Abs. 1 SGB XI i. d. F. des PSG I
+Pflegegeld,H,2015-01-01,728,§ 37 Abs. 1 SGB XI i. d. F. des PSG I (kein Härtefallbetrag)
+Pflegesachleistung,0,2015-01-01,231,§ 123 Abs. 2 SGB XI i. d. F. des PSG I
+Pflegesachleistung,I,2015-01-01,468,§ 36 Abs. 3 SGB XI i. d. F. des PSG I
+Pflegesachleistung,I+,2015-01-01,689,§ 123 Abs. 3 SGB XI i. d. F. des PSG I
+Pflegesachleistung,II,2015-01-01,1144,§ 36 Abs. 3 SGB XI i. d. F. des PSG I
+Pflegesachleistung,II+,2015-01-01,1298,§ 123 Abs. 4 SGB XI i. d. F. des PSG I
+Pflegesachleistung,III,2015-01-01,1612,§ 36 Abs. 3 SGB XI i. d. F. des PSG I
+Pflegesachleistung,H,2015-01-01,1995,§ 36 Abs. 4 SGB XI i. d. F. des PSG I (Härtefall)
+Tages- und Nachtpflege,0,2015-01-01,231,§ 123 Abs. 2 SGB XI i. d. F. des PSG I
+Tages- und Nachtpflege,I,2015-01-01,468,§ 41 Abs. 2 SGB XI i. d. F. des PSG I
+Tages- und Nachtpflege,I+,2015-01-01,689,§ 123 Abs. 3 SGB XI i. d. F. des PSG I
+Tages- und Nachtpflege,II,2015-01-01,1144,§ 41 Abs. 2 SGB XI i. d. F. des PSG I
+Tages- und Nachtpflege,II+,2015-01-01,1298,§ 123 Abs. 4 SGB XI i. d. F. des PSG I
+Tages- und Nachtpflege,III,2015-01-01,1612,§ 41 Abs. 2 SGB XI i. d. F. des PSG I
+Tages- und Nachtpflege,H,2015-01-01,1612,§ 41 Abs. 2 SGB XI i. d. F. des PSG I (kein Härtefallbetrag)
+Vollstationäre Pflege,0,2015-01-01,0,§ 43 SGB XI i. d. F. des PSG I (kein Anspruch ohne Pflegestufe)
+Vollstationäre Pflege,I,2015-01-01,1064,§ 43 Abs. 2 SGB XI i. d. F. des PSG I
+Vollstationäre Pflege,I+,2015-01-01,1064,§ 43 Abs. 2 SGB XI i. d. F. des PSG I (kein erhöhter Betrag)
+Vollstationäre Pflege,II,2015-01-01,1330,§ 43 Abs. 2 SGB XI i. d. F. des PSG I
+Vollstationäre Pflege,II+,2015-01-01,1330,§ 43 Abs. 2 SGB XI i. d. F. des PSG I (kein erhöhter Betrag)
+Vollstationäre Pflege,III,2015-01-01,1612,§ 43 Abs. 2 SGB XI i. d. F. des PSG I
+Vollstationäre Pflege,H,2015-01-01,1995,§ 43 Abs. 3 SGB XI i. d. F. des PSG I (Härtefall)
+Pflegegeld,PG1,2017-01-01,0,§ 28a SGB XI i. d. F. des PSG II (kein Pflegegeld in Pflegegrad 1)
+Pflegegeld,PG2,2017-01-01,316,§ 37 Abs. 1 SGB XI i. d. F. des PSG II
+Pflegegeld,PG3,2017-01-01,545,§ 37 Abs. 1 SGB XI i. d. F. des PSG II
+Pflegegeld,PG4,2017-01-01,728,§ 37 Abs. 1 SGB XI i. d. F. des PSG II
+Pflegegeld,PG5,2017-01-01,901,§ 37 Abs. 1 SGB XI i. d. F. des PSG II
+Pflegesachleistung,PG1,2017-01-01,0,§ 28a SGB XI i. d. F. des PSG II
+Pflegesachleistung,PG2,2017-01-01,689,§ 36 Abs. 3 SGB XI i. d. F. des PSG II
+Pflegesachleistung,PG3,2017-01-01,1298,§ 36 Abs. 3 SGB XI i. d. F. des PSG II
+Pflegesachleistung,PG4,2017-01-01,1612,§ 36 Abs. 3 SGB XI i. d. F. des PSG II
+Pflegesachleistung,PG5,2017-01-01,1995,§ 36 Abs. 3 SGB XI i. d. F. des PSG II
+Tages- und Nachtpflege,PG1,2017-01-01,0,§ 28a SGB XI i. d. F. des PSG II
+Tages- und Nachtpflege,PG2,2017-01-01,689,§ 41 Abs. 2 SGB XI i. d. F. des PSG II
+Tages- und Nachtpflege,PG3,2017-01-01,1298,§ 41 Abs. 2 SGB XI i. d. F. des PSG II
+Tages- und Nachtpflege,PG4,2017-01-01,1612,§ 41 Abs. 2 SGB XI i. d. F. des PSG II
+Tages- und Nachtpflege,PG5,2017-01-01,1995,§ 41 Abs. 2 SGB XI i. d. F. des PSG II
+Vollstationäre Pflege,PG1,2017-01-01,125,§ 43 Abs. 3 SGB XI i. d. F. des PSG II (Zuschuss)
+Vollstationäre Pflege,PG2,2017-01-01,770,§ 43 Abs. 2 SGB XI i. d. F. des PSG II
+Vollstationäre Pflege,PG3,2017-01-01,1262,§ 43 Abs. 2 SGB XI i. d. F. des PSG II
+Vollstationäre Pflege,PG4,2017-01-01,1775,§ 43 Abs. 2 SGB XI i. d. F. des PSG II
+Vollstationäre Pflege,PG5,2017-01-01,2005,§ 43 Abs. 2 SGB XI i. d. F. des PSG II
+Entlastungsbetrag,PG1,2017-01-01,125,§ 45b Abs. 1 SGB XI i. d. F. des PSG II (alle Pflegegrade in häuslicher Pflege)

@@ -64,7 +64,7 @@ geht.
 | **Geldflüsse** | Wer zahlt, welche Einrichtungen, welche Leistungen? | jedes Jahr 1992–2024 und jeder Ausgabenträger: Sankey Ausgabenträger → Einrichtung → Leistung; Drilldown-Treemap; Heatmaps „wer zahlt wofür“; Verlauf nach Ausgabenträger, Leistungsart und Einrichtung (Mrd. €, je Einwohner, % des BIP; in Preisen 2017 wahlweise mit Verbraucherpreisen oder mit dem Preisindex der Gesundheitsausgaben je Kategorie); Preisindex je Einrichtung seit 1992 |
 | **Krankheiten** | Welche Krankheiten, Altersgruppen, Patienten kosten am meisten? | ICD-10-Drilldown (21 Kapitel → 130 Gruppen), teuerste Diagnosen, Kosten je Kopf nach Alter und Geschlecht, Altersprofil je Kapitel, Einrichtungen je Kapitel, Veränderung 2015–2024 |
 | **Kassen und Haushalt** | Wie steht es um die Kassen? | GKV nach Bereichen (Tabelle, Quartale, Wachstums-Heatmap); Einnahmen des Gesundheitsfonds, Zusatzbeiträge aller Kassen, Finanzergebnis nach Kassenart, Schätzerkreis 2025–2027; Pflegeversicherung; private Krankenversicherung; Bundeshaushalt Gesundheit 2024–2027. Schalter „Werte“: nominal oder in Preisen 2017 (Verbraucherpreisindex; ab November 2026 und für 2027 mit der Herbstprojektion 2026 der Bundesregierung, mit * markiert) |
-| **Treiber und Ausblick** | Warum wachsen die Ausgaben, und welche Szenarien gibt es bis 2035? | *Demografie-Korrektur:* Altersprofil der Kosten (Bayes-Modell mit credentia), Altersstruktur-Index 1992–2045 (Bevölkerungsvarianten V1–V5), Ausgaben je Kopf nominal, altersbereinigt, alters- und preisbereinigt. *Mehr Versorgung:* das Plus 2015 → 2024 nach Leistungsart, Einrichtung, Alter und Krankheit, Schalter Verbraucher- oder Gesundheitspreise. *Ausblick bis 2035:* Treibermodell und 2000 simulierte Pfade für 60 Szenarien, Rückblick-Test, Zerlegung. Dazu Preise, Krankenhäuser, Pflege, Personal |
+| **Treiber und Ausblick** | Warum wachsen die Ausgaben, und welche Szenarien gibt es bis 2035? | *Demografie-Korrektur:* Altersprofil der Kosten (Bayes-Modell mit credentia), Altersstruktur-Index 1992–2045 (Bevölkerungsvarianten V1–V5), Ausgaben je Kopf nominal, altersbereinigt, alters- und preisbereinigt. *Mehr Versorgung:* das Plus 2015 → 2024 nach Leistungsart, Einrichtung, Alter und Krankheit, Schalter Verbraucher- oder Gesundheitspreise. *Ausblick bis 2035:* Treibermodell und 2000 simulierte Pfade für 60 Szenarien, Rückblick-Test, Zerlegung. Dazu Preise, Krankenhäuser, Pflege (mit der Pflegereform 2017: Sprung der Pflegeversicherung 2016 → 2018 zerlegt in Demografie, Überleitung, neue Empfänger, Ausgaben je Empfänger, erweiterte Leistungen), Personal |
 | **Vergleich** | Bundesländer und Staaten | Karte und Rangfolge je Land (je Kopf, % des BIP, GKV je Versicherten), Finanzierung je Land; OECD: Anteil am BIP, Ausgaben und Lebenserwartung, Funktionen im EU-Vergleich, Selbstzahleranteil |
 | **Daten** | Woher, wie nachnutzen? | jede Quelle mit Zeitraum und Lizenz, Einschränkungen, ein DuckDB-Beispiel |
 
@@ -123,6 +123,7 @@ pipeline/build.sh         .cache/raw -> data/v1 (über data/v1.tmp):
   build_destatis.sql        gar_cube, gar_dims, dis_*, icd_chapters, hospitals, care, staff, macro, cpi, estimates
   build_cpi_monthly.sql     cpi_monthly (Monatsindex, fortgeschrieben mit der Projektion der Bundesregierung)
   build_gkv.sql             gkv_quarterly, gkv_finance, gkv_fonds, gkv_forecast, gkv_keyfigures, gkv_rates, spv_years, pkv_years
+  build_care.sql, care_break.sh, build_care_reform.sql   care_*: Pflege-Zerlegung, vorher/nachher, Pflegereform 2016 → 2018
   build_bund.sql            bund_titel
   build_regional.sql        laender_total, laender_payer, laender_gkv
   build_intl.sql            intl_totals, intl_function, intl_financing
@@ -189,6 +190,7 @@ scripts/publish-pages.sh               # site/ als neuer Commit nach gh-pages
 | BAS, Schätzerkreis (14.10.2026) | GKV-Schätzung 2026/2027 | 2025–2027 | Zahlen zitiert, PDFs nicht weitergegeben |
 | GKV-Spitzenverband, BMG | Zusatzbeiträge je Kasse, Finanzergebnisse | 2025–2026 | Quellenangabe |
 | BMG | Finanzen der Pflegeversicherung | 1995–2025 | unverändert mit Quellenangabe |
+| BMG, Geschäftsstatistik der Pflegekassen; SGB XI | Leistungsempfänger der Pflegeversicherung nach Pflegestufe/-grad, Leistungsart und Alter, Überleitungsfälle, Anträge; Leistungsbeträge je Stufe/Grad (§§ 36, 37, 41, 43, 45b, 123 SGB XI) | 1995–2025 (Leistungsart × Stufe/Grad: 2016–2018) | unverändert mit Quellenangabe; Gesetzestext amtlich, gemeinfrei |
 | PKV-Verband, Zahlenportal | Leistungen der privaten Krankenversicherung | 2015–2025 | Quellenangabe |
 | bundeshaushalt.de | Einzelplan 15, Sondervermögen Kap. 6093 | 2024–2027 (Entwurf) | amtliche Daten, frei |
 | AG GGRdL / Regionaldatenbank | Ausgaben je Land, Ausgabenträger, GKV je Versicherten | 2008–2024 | Wiedergabe mit Quellenangabe |

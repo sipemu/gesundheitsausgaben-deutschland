@@ -798,6 +798,72 @@ SELECT care_kind AS "Art der Versorgung" ::TABLE,
 FROM care GROUP BY care_kind
 ORDER BY max(people) FILTER (WHERE year = getvariable('c_last')) DESC NULLS LAST;
 
+-- Pflegereform 2017 (Pflegestärkungsgesetz II): der Sprung 2016 → 2018 rechnerisch zerlegt
+-- Daten: pipeline/build_care_reform.sql (care_reform*.parquet, inline gelesen, keine CREATE); Methode: docs/methoden.md, Abschnitt 7a.
+SELECT 7::COL; SELECT 420::HEIGHT;
+WITH w AS (FROM read_parquet(getvariable('root') || '/care_reform.parquet')),
+p AS (SELECT map_from_entries(list((name, value))) AS m FROM read_parquet(getvariable('root') || '/care_reform_params.parquet'))
+SELECT step ::XAXIS, round(bn, 2) ::WATERFALL, CASE WHEN kind = 'total' THEN 'total' END ::CATEGORY, ' Mrd.'::YFORMAT, 1::LOWER_GOOD,
+       (SELECT 'Pflegeversicherung 2016 → 2018: +' || replace(round(max(bn) FILTER (WHERE i = 9) - max(bn) FILTER (WHERE i = 1), 1)::VARCHAR, '.', ',') ||
+               ' Mrd. €, davon ' || replace(round(max(bn) FILTER (WHERE i = 3), 1)::VARCHAR, '.', ',') || ' aus der Überleitung des Bestands, ' ||
+               replace(round(max(bn) FILTER (WHERE i = 2), 1)::VARCHAR, '.', ',') || ' aus der Demografie' FROM w) ::TITLE,
+       (SELECT 'Leistungsausgaben der sozialen Pflegeversicherung (Mrd. €, nominal) von ' || replace(round(max(bn) FILTER (WHERE i = 1), 2)::VARCHAR, '.', ',') || ' (2016) auf ' ||
+               replace(round(max(bn) FILTER (WHERE i = 9), 2)::VARCHAR, '.', ',') || ' Mrd. € (2018), in Schritten, die sich genau zur Veränderung addieren. ' ||
+               '**Rechnung:** Ausgaben je Leistungsart = Empfänger (Jahresdurchschnitt, nach Pflegestufe bzw. Pflegegrad) × gesetzlicher Monatsbetrag × 12 × Ausschöpfung (Ausgaben / Anspruch, 2016 aus den Daten). ' ||
+               '**Demografie:** alle Leistungen × ' || replace(round(100 * (any_value(m['dem']) - 1), 1)::VARCHAR, '.', ',') || ' % (Empfänger je Altersgruppe Ende 2016 mit der Bevölkerung 2018; davon Bevölkerungszahl ' ||
+               replace(round(100 * (any_value(m['fn']) - 1), 1)::VARCHAR, '.', ',') || ' %). ' ||
+               '**Überleitung:** die Empfänger von 2016 nach § 140 SGB XI in Pflegegrade übergeleitet (Stufe → Grad +1, mit eingeschränkter Alltagskompetenz +2) und mit den Beträgen ab 2017 bewertet: gleiche Menschen, gleicher Bedarf, höhere Beträge. ' ||
+               'Wo die Statistik 2016 die eingeschränkte Alltagskompetenz nicht ausweist (Stufe III, Pflegeheim, Tagespflege), ist ihr Anteil aus den Überleitungsfällen Ende 2017 geschätzt (Heim: Stufe I ' ||
+               round(100 * any_value(m['a1_st']))::INT || ' %, II ' || round(100 * any_value(m['a2_st']))::INT || ' %, III ' || round(100 * any_value(m['a3_st']))::INT || ' %; ambulant III ' || round(100 * any_value(m['a3_amb']))::INT ||
+               ' %). Alle diese Fälle einfach bzw. doppelt übergeleitet ergäbe ' || replace(round(any_value(m['ueb_lo']), 1)::VARCHAR, '.', ',') || ' bis ' || replace(round(any_value(m['ueb_hi']), 1)::VARCHAR, '.', ',') ||
+               ' Mrd. € (der Schritt „Neu: Pflegegrad 2–5“ ändert sich gegenläufig). ' ||
+               '**Neu:** Pflegegrad 1 (Heimzuschuss 125 €, Anteil am Entlastungsbetrag; Ende 2018 ' || replace(round(any_value(m['pg1_end2018']) / 1e3)::INT::VARCHAR, '.', ',') || ' Tsd. Menschen) und Pflegegrad 2–5 über den gealterten, übergeleiteten Bestand hinaus, mit ihrem Gradmix (im Heim negativ: Neue werden niedriger eingestuft als die Übergeleiteten). Bewilligte Anträge ' ||
+               replace(format('{:,d}', any_value(m['approved_2016'])::INT), ',', '.') || ' (2016) → ' || replace(format('{:,d}', any_value(m['approved_2018'])::INT), ',', '.') || ' (2018), Bewilligungsquote ' ||
+               replace(any_value(m['approval_rate_2016'])::VARCHAR, '.', ',') || ' → ' || replace(any_value(m['approval_rate_2018'])::VARCHAR, '.', ',') || ' %. ' ||
+               '**Je Empfänger:** Rest bei den Hauptleistungen; negativ, weil die höheren Budgets der Sachleistung und Tagespflege nicht ausgeschöpft werden (Sachleistung ' ||
+               round(100 * any_value(m['c0_Pflegesachleistung']))::INT || ' % → ' || round(100 * any_value(m['c1_Pflegesachleistung']))::INT || ' % des Anspruchs); enthält im Heim den Besitzstandsschutz (§ 141). ' ||
+               '**Entlastung, Rente:** Entlastungsbetrag 125 € für alle (ohne Pflegegrad 1) und Rentenbeiträge für mehr Pflegepersonen (10 statt 14 Stunden je Woche), nach Demografie. **Übrige:** Verhinderungs- und Kurzzeitpflege, Hilfsmittel, Behindertenheime, Zuschläge, Beratung. ' ||
+               'Zum Vergleich: die Evaluation nach § 18c SGB XI (2020) nennt 0,29 + 0,36 Mrd. € Demografie in 2017 und 2018. ' ||
+               'Eine Rechnung, kein Kausalnachweis: Überleitung, neue Empfänger und Ausschöpfung hängen zusammen; die Reihenfolge der Schritte bestimmt die Aufteilung. Der einrichtungseinheitliche Eigenanteil entlastet die Heimbewohner, ist aber keine eigene Ausgabe der Pflegeversicherung. ' ||
+               'Quelle: BMG (Finanzentwicklung, Leistungsempfänger nach Leistungsarten und Pflegestufen/-graden, nach Alter, Antragsstatistik), SGB XI (Leistungsbeträge 2015 und 2017), Destatis 12411-0005; eigene Berechnung.'
+        FROM w, p) ::INFO
+FROM read_parquet(getvariable('root') || '/care_reform.parquet') ORDER BY i;
+
+SELECT 5::COL; SELECT 420::HEIGHT;
+-- @lint_allow design/many-series   (3 Pflegestufen bis 2016, 5 Pflegegrade ab 2017; nie mehr als 5 in einem Jahr)
+WITH g AS (SELECT year, CASE WHEN klasse LIKE 'Pflegestufe%' THEN replace(klasse, 'Pflegestufe', 'Stufe') ELSE replace(klasse, 'Pflegegrad', 'Grad') END AS k, sum(recipients) AS r
+           FROM read_parquet(getvariable('root') || '/care_reform_grades.parquet') WHERE NOT ueberleitung AND year >= 2012 GROUP BY ALL)
+SELECT year::VARCHAR ::XAXIS, k ::CATEGORY, round(r / 1e6, 2) ::BARCHART_STACKED, ' Mio.'::YFORMAT, 'bottom'::LEGEND,
+       'Stufe I:#d1d5db; Stufe II:#9ca3af; Stufe III:#4b5563; Grad 1:#cfe8e4; Grad 2:#8fcbc2; Grad 3:#5fb3a9; Grad 4:#127a72; Grad 5:#0b4f4a'::COLORS,
+       (SELECT 'Empfänger: ' || replace(round(sum(r) FILTER (WHERE year = 2016) / 1e6, 2)::VARCHAR, '.', ',') || ' Mio. Ende 2016, ' ||
+               replace(round(sum(r) FILTER (WHERE year = 2018) / 1e6, 2)::VARCHAR, '.', ',') || ' Mio. Ende 2018' FROM g) ::TITLE,
+       (SELECT 'Leistungsempfänger der sozialen Pflegeversicherung am Jahresende nach Pflegestufe (bis 2016, ohne „Stufe 0“) und Pflegegrad (ab 2017), ambulant und stationär (ab 2019 auch Behinderteneinrichtungen gesondert). ' ||
+               'Darunter Überleitungsfälle (Grad aus der Überleitung, noch nicht neu begutachtet): ' || replace(round(sum(recipients) FILTER (WHERE year = 2017) / 1e6, 2)::VARCHAR, '.', ',') || ' Mio. Ende 2017, ' ||
+               replace(round(sum(recipients) FILTER (WHERE year = 2018) / 1e6, 2)::VARCHAR, '.', ',') || ' Mio. Ende 2018, ' ||
+               replace(round(sum(recipients) FILTER (WHERE year = (SELECT max(year) FROM read_parquet(getvariable('root') || '/care_reform_grades.parquet'))) / 1e6, 2)::VARCHAR, '.', ',') || ' Mio. ' ||
+               (SELECT max(year) FROM read_parquet(getvariable('root') || '/care_reform_grades.parquet')) || '. Quelle: BMG, Geschäftsstatistik der Pflegekassen.'
+        FROM read_parquet(getvariable('root') || '/care_reform_grades.parquet') WHERE ueberleitung) ::INFO
+FROM g ORDER BY year, k;
+
+SELECT 12::COL; SELECT 330::HEIGHT;
+SELECT 'none'::TOOLBAR;
+SELECT 'none'::TOTALS;
+WITH d AS (
+  SELECT CASE WHEN grp = 'Übrige' THEN 'Übrige Leistungen' ELSE line END AS line, CASE grp WHEN 'Hauptleistung' THEN 1 WHEN 'Erweitert' THEN 2 ELSE 3 END AS o, i, sum(bn) AS bn
+  FROM read_parquet(getvariable('root') || '/care_reform_detail.parquet') GROUP BY ALL)
+SELECT line AS "Leistungsart" ::TABLE,
+       round(max(bn) FILTER (WHERE i = 0), 2) AS "Ausgaben 2016",
+       round(max(bn) FILTER (WHERE i = 2), 2) AS "Demografie",
+       round(max(bn) FILTER (WHERE i = 3), 2) AS "Überleitung",
+       round(max(bn) FILTER (WHERE i = 4), 2) AS "Neu: Grad 1",
+       round(max(bn) FILTER (WHERE i = 5), 2) AS "Neu: Grad 2–5",
+       round(max(bn) FILTER (WHERE i = 6), 2) AS "Je Empfänger",
+       round(max(bn) FILTER (WHERE i IN (7, 8)), 2) AS "Erweitert, übrige",
+       round(max(bn) FILTER (WHERE i = 9), 2) AS "Ausgaben 2018",
+       'Wohin der Sprung ging, je Leistungsart (Mrd. €)' ::TITLE,
+       'Dieselben Schritte wie in der Brücke links oben, je Leistungsart der Finanzstatistik. Pflegegeld und Sachleistung enthalten je die Hälfte der Kombinationsleistung. „Übrige Leistungen“: Verhinderungs- und Kurzzeitpflege, Hilfsmittel und Wohnumfeld, Pflege in Behindertenheimen, Vergütungszuschläge, Pflegeberatung, Sonstige (Rundungsdifferenz der Positionen zur Summe eingeschlossen). Quelle: BMG; eigene Berechnung.'::INFO
+FROM d GROUP BY line, o ORDER BY o, max(bn) FILTER (WHERE i = 9) DESC;
+
 
 -- Snippet für dashboards/drivers.sql, Tab „Pflege“: die Pflegequote vor und nach dem Pflegestärkungsgesetz II
 -- (1.1.2017, Pflegegrade 1–5 statt Pflegestufen 0–3, neue Begutachtung einschließlich kognitiver Einschränkungen).
