@@ -9,6 +9,8 @@
 --
 -- Reads <anofox_data>/gkv_quarterly, gkv_finance, gkv_fonds, gkv_forecast, gkv_keyfigures,
 -- gkv_rates, spv_years, pkv_years (pipeline/build_gkv.sql) and bund_titel (build_bund.sql).
+--   ha_honorar, ha_kosten, ha_aerzte, ha_hzv (pipeline/build_hausaerzte.sql) for the tab „Hausärzte“:
+--   KBV-Honorarbericht (to 3. Quartal 2024), Destatis-Kostenstruktur, Bundesarztregister, KJ1 § 73b.
 --   * KV45 results are provisional and cumulative (Q1, H1, Q1–3, Q1–4); a
 --     single quarter is the difference of two releases. KJ1 is the final year.
 --   * Growth rates per insured person, as BMG publishes them; home nursing
@@ -113,6 +115,44 @@ CREATE OR REPLACE TEMP VIEW fcd AS SELECT fc.*, fc.value * d.m AS v, d.proj FROM
 CREATE OR REPLACE TEMP VIEW spvd AS SELECT s.*, s.bn * d.m AS v FROM spv s JOIN dyear d USING (year);
 CREATE OR REPLACE TEMP VIEW pkvd AS SELECT p.*, p.mio * d.m AS v FROM pkv p JOIN dyear d USING (year);
 CREATE OR REPLACE TEMP VIEW bundd AS SELECT b.*, b.amount_mio * d.m AS v, d.proj FROM bund b JOIN dyear d USING (year);
+
+-- Hausärzte (Tab „Hausärzte“, pipeline/build_hausaerzte.sql): KBV-Honorarbericht je Quartal (ha_honorar),
+-- Destatis-Kostenstruktur je Praxis (ha_kosten), Bundesarztregister (ha_aerzte), KJ1 § 73b SGB V (ha_hzv).
+-- Deflated like the rest of the page: quarters with dqtr, cumulative quarters with dcum, years with dyear.
+CREATE OR REPLACE TEMP VIEW ha_h AS FROM read_parquet(getvariable('root') || '/ha_honorar.parquet');
+CREATE OR REPLACE TEMP VIEW hah AS
+SELECT h.*, h.honorar_eur * s.m AS v FROM ha_h h JOIN dqtr s ON s.year = h.year AND s.qn = h.q;
+-- full years (four quarters): Honorar; je Arzt = Summe der vier Quartalswerte je Arzt; je Fall = Honorar / Fälle;
+-- Fälle je Arzt = Summe der Quartalswerte; Ärzte = Mittel der Quartale
+CREATE OR REPLACE TEMP VIEW hay AS
+SELECT h.year, h.gruppe, sum(h.honorar_eur) * d.m AS v, sum(h.je_arzt_eur) * d.m AS ja, sum(h.honorar_eur) / sum(h.faelle) * d.m AS jf,
+       sum(h.faelle_je_arzt) AS fpa, avg(h.aerzte) AS aerzte, avg(h.aerzte_tu) AS aerzte_tu, avg(h.auszahlungsquote_pct) AS aq
+FROM ha_h h JOIN dyear d USING (year)
+GROUP BY h.year, h.gruppe, d.m HAVING count(*) = 4;
+-- January to quarter k of every year (for the latest, incomplete year against the same quarters a year earlier)
+CREATE OR REPLACE TEMP VIEW hac AS
+SELECT h.year, k.k AS n, h.gruppe, sum(h.honorar_eur) * c.m AS v
+FROM ha_h h JOIN (SELECT unnest([1, 2, 3, 4]) AS k) k ON h.q <= k.k JOIN dcum c ON c.year = h.year AND c.k = 3 * k.k
+GROUP BY h.year, k.k, h.gruppe, c.m HAVING count(*) = k.k;
+CREATE OR REPLACE TEMP VIEW hak AS
+SELECT k.*, CASE WHEN kind = 'struktur' THEN NULL ELSE k.tsd_eur * d.m END AS v
+FROM read_parquet(getvariable('root') || '/ha_kosten.parquet') k JOIN dyear d USING (year);
+CREATE OR REPLACE TEMP VIEW haa AS FROM read_parquet(getvariable('root') || '/ha_aerzte.parquet');
+CREATE OR REPLACE TEMP VIEW hazv AS
+SELECT z.*, z.hzv_mio * d.m AS v, z.aerzte_mio * d.m AS va FROM read_parquet(getvariable('root') || '/ha_hzv.parquet') z JOIN dyear d USING (year);
+SET VARIABLE ha_end = (SELECT max(quarter_end) FROM ha_h);
+SET VARIABLE ha_y = year(getvariable('ha_end'));
+SET VARIABLE ha_n = quarter(getvariable('ha_end'));
+SET VARIABLE ha_full = (SELECT max(year) FROM hay);
+SET VARIABLE ha_y0 = (SELECT min(year) FROM hay);
+SET VARIABLE ha_part = CASE WHEN getvariable('ha_n') < 4 THEN getvariable('ha_y') || ' ' || CASE getvariable('ha_n') WHEN 1 THEN '1. Q.' WHEN 2 THEN '1. Hj.' ELSE '1.–3. Q.' END END;
+SET VARIABLE ha_bar = (SELECT max(year) FROM haa);
+SET VARIABLE ha_bar0 = (SELECT min(year) FROM haa);
+SET VARIABLE ha_ks = (SELECT max(year) FROM hak WHERE kind = 'aufwendungen');
+SET VARIABLE ha_ks0 = (SELECT min(year) FROM hak WHERE kind = 'aufwendungen');
+SET VARIABLE ha_zv = (SELECT max(year) FROM hazv);
+SET VARIABLE ha_kbv_src = 'Quelle: Abrechnungsstatistik der Kassenärztlichen Bundesvereinigung; Honorarbericht nach § 87c SGB V 1. Quartal ' || (SELECT min(year) FROM ha_h) ||
+  ' bis ' || getvariable('ha_n') || '. Quartal ' || getvariable('ha_y') || '; Stand September 2026.';
 
 -- share of the benefit areas shown in the GKV table in all benefit spending, last year
 SET VARIABLE gkv_cover = (SELECT 100 * sum(mio) FILTER (WHERE kind = 'benefit') / max(mio) FILTER (WHERE area = 'Leistungsausgaben insgesamt')
@@ -337,6 +377,214 @@ WHERE year IN (getvariable('pkv_detail'), getvariable('pkv_detail') - 1)
   AND series IN ('Arztbehandlung', 'Allgemeine Krankenhausleistungen', 'Arznei- und Verbandmittel', 'Zahnersatz', 'Chefarztbehandlung', 'Zahnbehandlung', 'Heilmittel', 'Hilfsmittel', 'Wahlleistung Unterkunft', 'Heilpraktiker', 'Kieferorthopädie')
 QUALIFY year = getvariable('pkv_detail')
 ORDER BY v DESC;
+
+
+-- ================================================================ General practitioners
+SELECT 'Hausärzte'::TAB;
+
+-- key figures: the last full year of the KBV Honorarbericht, the register at 31.12.
+SELECT 'Hausärzte: GKV-Honorar ' || getvariable('ha_full') || getvariable('in_p') || ', Zahl am 31.12.' || getvariable('ha_bar') ::GROUP;
+SELECT round(max(v) FILTER (WHERE year = getvariable('ha_full')) / 1e9, 2) ::METRIC, ' Mrd. €'::YFORMAT,
+       round(max(v) FILTER (WHERE year = getvariable('ha_full') - 1) / 1e9, 2) ::DELTA_LOWER_GOOD, 'ggü. ' || (getvariable('ha_full') - 1) ::DELTA_LABEL,
+       'GKV-Honorar der Hausärzte ' || getvariable('ha_full') || ', Mrd. €' || CASE WHEN getvariable('preis_real') THEN ', Preise ' || getvariable('base_year') ELSE '' END ::LABEL,
+       'Honorarumsatz aller zugelassenen und angestellten Allgemeinmediziner und hausärztlichen Internisten aus der vertragsärztlichen Versorgung, Summe der vier Quartale: das Geld, das die Kassenärztlichen Vereinigungen aus der Gesamtvergütung der Krankenkassen an die Praxen auszahlen. Nicht enthalten: Selektivverträge wie die hausarztzentrierte Versorgung (§ 73b SGB V), Privatpatienten, Kinder- und Jugendärzte. Es ist der Umsatz der Praxis, nicht das Einkommen der Ärzte. ' || getvariable('ha_kbv_src') || getvariable('rinfo') ::INFO
+FROM hay WHERE gruppe = 'hausaerzte';
+SELECT round(100 * max(v) FILTER (WHERE gruppe = 'hausaerzte' AND year = getvariable('ha_full')) / max(v) FILTER (WHERE gruppe = 'alle' AND year = getvariable('ha_full')), 1) ::METRIC,
+       ' %'::YFORMAT, '% des Honorars aller Ärzte und Psychotherapeuten ' || getvariable('ha_full') || ' (' || getvariable('ha_y0') || ': ' ||
+         replace(round(100 * max(v) FILTER (WHERE gruppe = 'hausaerzte' AND year = getvariable('ha_y0')) / max(v) FILTER (WHERE gruppe = 'alle' AND year = getvariable('ha_y0')), 1)::VARCHAR, '.', ',') || ' %)' ::LABEL,
+       'Anteil der Hausärzte (Allgemeinmedizin, hausärztliche Internisten) am Honorarumsatz aller an der vertragsärztlichen Versorgung teilnehmenden Ärzte und Psychotherapeuten (' ||
+         replace(round(max(v) FILTER (WHERE gruppe = 'alle' AND year = getvariable('ha_full')) / 1e9, 1)::VARCHAR, '.', ',') || ' Mrd. €' || getvariable('in_p') || '). Ein Anteil, unabhängig von der Preisbereinigung.' ::INFO
+FROM hay;
+SELECT round(max(ja) FILTER (WHERE year = getvariable('ha_full'))) ::METRIC, ' €'::YFORMAT,
+       round(max(ja) FILTER (WHERE year = getvariable('ha_full') - 1)) ::DELTA_LOWER_GOOD, 'ggü. ' || (getvariable('ha_full') - 1) ::DELTA_LABEL,
+       'Honorar je Hausarzt ' || getvariable('ha_full') || ', €' || CASE WHEN getvariable('preis_real') THEN ', Preise ' || getvariable('base_year') ELSE '' END ::LABEL,
+       'Honorarumsatz je Arzt (Köpfe, angestellte Ärzte eingeschlossen), Summe der vier Quartalswerte des KBV-Honorarberichts. Davon zahlt die Praxis Personal, Miete und Material (siehe Kostenstruktur unten); die KBV schätzt für das 3. Quartal 2024 einen Überschuss von 33 182 € je Hausarzt bei 62 516 € Honorarumsatz (mit Kostensätzen des Zi-Praxis-Panels)' || getvariable('nom') || '.' || getvariable('rinfo') ::INFO
+FROM hay WHERE gruppe = 'hausaerzte';
+SELECT round(max(jf) FILTER (WHERE year = getvariable('ha_full')), 2) ::METRIC, ' €'::YFORMAT,
+       round(max(jf) FILTER (WHERE year = getvariable('ha_full') - 1), 2) ::DELTA_LOWER_GOOD, 'ggü. ' || (getvariable('ha_full') - 1) ::DELTA_LABEL,
+       'Honorar je Behandlungsfall ' || getvariable('ha_full') || ', €' || CASE WHEN getvariable('preis_real') THEN ', Preise ' || getvariable('base_year') ELSE '' END ::LABEL,
+       'Honorarumsatz je Behandlungsfall. Ein Behandlungsfall ist die Behandlung desselben Versicherten durch dieselbe Praxis in einem Quartal zulasten derselben Krankenkasse; wer in einem Jahr in jedem Quartal kommt, zählt vier Fälle. ' ||
+         (SELECT replace(format('{:,}', round(sum(faelle) / 1e6)::INT), ',', '.') FROM ha_h WHERE gruppe = 'hausaerzte' AND year = getvariable('ha_full')) || ' Mio. Fälle im Jahr ' || getvariable('ha_full') || '.' || getvariable('rinfo') ::INFO
+FROM hay WHERE gruppe = 'hausaerzte';
+SELECT max(value) FILTER (WHERE year = getvariable('ha_bar') AND measure = 'insgesamt') ::METRIC,
+       max(value) FILTER (WHERE year = getvariable('ha_bar0') AND measure = 'insgesamt') ::DELTA, 'ggü. ' || getvariable('ha_bar0') ::DELTA_LABEL,
+       'Hausärzte am 31.12.' || getvariable('ha_bar') || ', ' || replace(round(max(value) FILTER (WHERE year = getvariable('ha_bar') AND measure = 'je_100000'), 1)::VARCHAR, '.', ',') || ' je 100 000 Einwohner' ::LABEL,
+       'Bundesarztregister der KBV: an der vertragsärztlichen Versorgung teilnehmende Ärztinnen und Ärzte der hausärztlichen Versorgung nach der Bedarfsplanungs-Richtlinie (Allgemeinmedizin, praktische Ärzte, hausärztlich tätige Internisten; ohne Kinder- und Jugendmedizin), gezählt nach Personen, Teilzeit und Anstellung eingeschlossen. Einwohner: Jahresdurchschnitt (Destatis).' ::INFO
+FROM haa WHERE gruppe = 'hausaerzte';
+SELECT 1::ENDGROUP;
+
+-- Honorar je Quartal: Hausärzte und Fachärzte
+SELECT 6::COL; SELECT 330::HEIGHT;
+SELECT quarter_end ::XAXIS, '%Y'::XFORMAT, q || '. Quartal ' || year AS "Quartal" ::TOOLTIP, '{series}, {Quartal}: {y} Mrd. €'::TOOLTIP_FORMAT,
+       CASE gruppe WHEN 'hausaerzte' THEN 'Hausärzte' ELSE 'Fachärzte' END ::CATEGORY, round(v / 1e9, 2) ::LINECHART, ' Mrd.'::YFORMAT, 'none'::POINTS, 'top'::LEGEND,
+       'Hausärzte:#127a72; Fachärzte:#c03a62'::COLORS,
+       (SELECT 'Honorar ' || getvariable('ha_y0') || '–' || getvariable('ha_full') || CASE WHEN getvariable('preis_real') THEN ' (real)' ELSE '' END || ': Hausärzte ' ||
+               CASE WHEN h < 0 THEN '−' ELSE '+' END || replace(round(abs(h))::INT::VARCHAR, '.', ',') || ' %, Fachärzte ' || CASE WHEN f < 0 THEN '−' ELSE '+' END || round(abs(f))::INT || ' %'
+        FROM (SELECT 100 * (max(v) FILTER (WHERE gruppe = 'hausaerzte' AND year = getvariable('ha_full')) / max(v) FILTER (WHERE gruppe = 'hausaerzte' AND year = getvariable('ha_y0')) - 1) AS h,
+                     100 * (max(v) FILTER (WHERE gruppe = 'fachaerzte' AND year = getvariable('ha_full')) / max(v) FILTER (WHERE gruppe = 'fachaerzte' AND year = getvariable('ha_y0')) - 1) AS f FROM hay)) ::TITLE,
+       'GKV-Honorarumsatz je Quartal (Mrd. €): Hausärzte (Allgemeinmedizin, hausärztliche Internisten) und fachärztlicher Versorgungsbereich (mit Psychotherapeuten). Die Hausärzte in Baden-Württemberg und Bayern rechnen viele Patienten über die hausarztzentrierte Versorgung ab; deren Honorar fehlt hier, und die Gesamtvergütung der KV wird dafür bereinigt (gekürzt). Im Titel: Jahressummen ' || getvariable('ha_y0') || ' und ' || getvariable('ha_full') || '. ' || getvariable('ha_kbv_src') || getvariable('rinfo') ::INFO
+FROM hah WHERE gruppe IN ('hausaerzte', 'fachaerzte')
+ORDER BY quarter_end, gruppe DESC;
+
+-- growth per year, and the latest incomplete year against the same quarters a year earlier
+SELECT 6::COL; SELECT 330::HEIGHT;
+WITH g AS (
+  SELECT year::VARCHAR AS x, year AS o, gruppe, 100 * (v / lag(v) OVER (PARTITION BY gruppe ORDER BY year) - 1) AS chg FROM hay WHERE gruppe IN ('hausaerzte', 'fachaerzte')
+  UNION ALL
+  SELECT getvariable('ha_part'), getvariable('ha_y'), a.gruppe, 100 * (a.v / b.v - 1)
+  FROM hac a JOIN hac b ON b.gruppe = a.gruppe AND b.n = a.n AND b.year = a.year - 1
+  WHERE a.year = getvariable('ha_y') AND a.n = getvariable('ha_n') AND getvariable('ha_n') < 4 AND a.gruppe IN ('hausaerzte', 'fachaerzte'))
+SELECT x ::XAXIS, CASE gruppe WHEN 'hausaerzte' THEN 'Hausärzte' ELSE 'Fachärzte' END ::CATEGORY, round(chg, 1) ::BARCHART, 'percent'::YFORMAT, 'top'::LEGEND,
+       'Hausärzte:#127a72; Fachärzte:#c03a62'::COLORS, 0::REFLINE, '{series}: {y}' || getvariable('chg_word') ::TOOLTIP_FORMAT,
+       (SELECT getvariable('ha_part') || ': Honorar der Hausärzte ' || CASE WHEN a.v < b.v THEN '−' ELSE '+' END || replace(round(abs(100 * (a.v / b.v - 1)), 1)::VARCHAR, '.', ',') || ' %' ||
+               CASE WHEN getvariable('preis_real') THEN ' (real)' ELSE '' END || ' gegenüber dem Vorjahreszeitraum'
+        FROM hac a JOIN hac b ON b.gruppe = a.gruppe AND b.n = a.n AND b.year = a.year - 1
+        WHERE a.gruppe = 'hausaerzte' AND a.year = getvariable('ha_y') AND a.n = getvariable('ha_n') AND getvariable('ha_n') < 4) ::TITLE,
+       'Veränderung des GKV-Honorarumsatzes gegenüber dem Vorjahr (%), Jahressummen der Quartale; zuletzt ' || getvariable('ha_part') || ' gegenüber denselben Quartalen des Vorjahres. Neuere Quartale hat die KBV noch nicht veröffentlicht. Die Entbudgetierung der hausärztlichen Leistungen (Gesundheitsversorgungsstärkungsgesetz, § 87a Abs. 3c SGB V, seit 1. Oktober 2025) liegt nach dem letzten Quartal dieser Daten; ihre Wirkung zeigen sie noch nicht. ' || getvariable('ha_kbv_src') || getvariable('rinfo') ::INFO
+FROM g WHERE chg IS NOT NULL
+ORDER BY o, gruppe DESC;
+
+-- je Arzt, je Fall, Fälle je Arzt, Ärzte: index
+SELECT 6::COL; SELECT 330::HEIGHT;
+WITH b AS (SELECT * FROM hay WHERE gruppe = 'hausaerzte' AND year = getvariable('ha_y0')),
+i AS (
+  SELECT h.year, 'Honorar je Arzt' AS s, 100 * h.ja / b.ja AS ix, replace(format('{:,}', round(h.ja)::INT), ',', '.') || ' €' AS w FROM hay h, b WHERE h.gruppe = 'hausaerzte'
+  UNION ALL SELECT h.year, 'Honorar je Fall', 100 * h.jf / b.jf, replace(round(h.jf, 2)::VARCHAR, '.', ',') || ' €' FROM hay h, b WHERE h.gruppe = 'hausaerzte'
+  UNION ALL SELECT h.year, 'Fälle je Arzt', 100 * h.fpa / b.fpa, round(h.fpa)::INT::VARCHAR FROM hay h, b WHERE h.gruppe = 'hausaerzte'
+  UNION ALL SELECT h.year, 'Ärzte', 100 * h.aerzte / b.aerzte, replace(format('{:,}', round(h.aerzte)::INT), ',', '.') FROM hay h, b WHERE h.gruppe = 'hausaerzte')
+SELECT make_date(year, 7, 1) ::XAXIS, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER, s ::CATEGORY, round(ix, 1) ::LINECHART, 'top'::LEGEND, 'none'::POINTS, 100::REFLINE,
+       'Honorar je Arzt:#127a72; Honorar je Fall:#5fb3a9; Fälle je Arzt:#c27a1a; Ärzte:#5a6fc0'::COLORS,
+       w AS "Wert" ::TOOLTIP, '{series}: {y} ({Wert})'::TOOLTIP_FORMAT,
+       (SELECT 'Je Hausarzt ' || replace(format('{:,}', round(ja)::INT), ',', '.') || ' € im Jahr ' || year || getvariable('in_p') || ', je Fall ' || replace(round(jf, 2)::VARCHAR, '.', ',') || ' €; ' ||
+               replace(format('{:,}', round(fpa)::INT), ',', '.') || ' Fälle je Arzt' FROM hay WHERE gruppe = 'hausaerzte' AND year = getvariable('ha_full')) ::TITLE,
+       'Index ' || getvariable('ha_y0') || ' = 100. Honorar je Arzt: Summe der vier Quartalswerte (€); je Fall: Jahreshonorar durch Fälle (€); Fälle je Arzt: Summe der Quartalswerte; Ärzte: Köpfe im Mittel der Quartale (ohne Teilzeit-Gewichtung; nach Teilnahmeumfang waren es ' ||
+         (SELECT replace(format('{:,}', round(aerzte_tu)::INT), ',', '.') || ' statt ' || replace(format('{:,}', round(aerzte)::INT), ',', '.') FROM hay WHERE gruppe = 'hausaerzte' AND year = getvariable('ha_full')) || ' im Jahr ' || getvariable('ha_full') || '). Werte im Hinweis in Klammern. ' || getvariable('ha_kbv_src') || getvariable('rinfo') ::INFO
+FROM i ORDER BY year, s;
+
+-- Auszahlungsquote: how much of the requested services was paid
+SELECT 6::COL; SELECT 330::HEIGHT;
+SELECT quarter_end ::XAXIS, '%Y'::XFORMAT, q || '. Quartal ' || year AS "Quartal" ::TOOLTIP, '{series}, {Quartal}: {y} %'::TOOLTIP_FORMAT,
+       CASE gruppe WHEN 'hausaerzte' THEN 'Hausärzte' ELSE 'Fachärzte' END ::CATEGORY, round(auszahlungsquote_pct, 1) ::LINECHART, 'percent'::YFORMAT, 'none'::POINTS, 'top'::LEGEND,
+       'Hausärzte:#127a72; Fachärzte:#c03a62'::COLORS,
+       (SELECT 'Auszahlungsquote ' || getvariable('ha_full') || ': Hausärzte ' || replace(round(max(aq) FILTER (WHERE gruppe = 'hausaerzte'), 1)::VARCHAR, '.', ',') || ' %, Fachärzte ' ||
+               replace(round(max(aq) FILTER (WHERE gruppe = 'fachaerzte'), 1)::VARCHAR, '.', ',') || ' %' FROM hay WHERE year = getvariable('ha_full')) ::TITLE,
+       'Auszahlungsquote: das für die einzelnen Leistungen ausgezahlte Honorar geteilt durch den von den Ärzten angeforderten Leistungsbedarf (KBV). 100 % heißt: alle abgerechneten Leistungen wurden voll zu den Preisen der Euro-Gebührenordnung vergütet. Darunter liegt sie vor allem, weil die morbiditätsbedingte Gesamtvergütung (das „Budget“) Menge und Preis begrenzt. Im Titel: Mittel der vier Quartale. Ein Verhältnis, deshalb ohne Preisbereinigung. ' || getvariable('ha_kbv_src') ::INFO
+FROM ha_h WHERE gruppe IN ('hausaerzte', 'fachaerzte')
+ORDER BY quarter_end, gruppe DESC;
+
+-- Kostenstruktur: where the money of a practice goes
+SELECT 7::COL; SELECT 340::HEIGHT;
+SELECT CASE fach WHEN 'allgemeinmedizin' THEN 'Allgemeinmedizin ' || year ELSE 'Alle Arztpraxen ' || year END ::XAXIS,
+       item_de ::CATEGORY, round(v, 1) ::BARCHART_STACKED, ' Tsd.'::YFORMAT, 1::FLIP, 'bottom'::LEGEND,
+       'Personal:#c03a62; Miete und Leasing:#c27a1a; Material und Fremdlabor:#5a6fc0; Abschreibungen:#8c564b; Übrige Aufwendungen:#bcbd22; Reinertrag:#127a72'::COLORS,
+       replace(round(pct, 1)::VARCHAR, '.', ',') AS "Anteil" ::TOOLTIP, '{series}: {y} Tsd. € ({Anteil} % der Einnahmen)'::TOOLTIP_FORMAT,
+       (SELECT 'Eine Praxis für Allgemeinmedizin ' || getvariable('ha_ks') || getvariable('in_p') || ': ' || round(max(v) FILTER (WHERE item = 'einnahmen'))::INT || ' Tsd. € Einnahmen, ' ||
+               round(max(v) FILTER (WHERE item = 'reinertrag'))::INT || ' Tsd. € Reinertrag'
+        FROM hak WHERE fach = 'allgemeinmedizin' AND kind = 'summe' AND year = getvariable('ha_ks')) ::TITLE,
+       'Destatis, Kostenstrukturstatistik im medizinischen Bereich (Stichprobe, hochgerechnet), Mittelwerte je Praxis in Tsd. €: Aufwendungen nach Art und der Reinertrag, zusammen die Einnahmen der Praxis aus selbstständiger ärztlicher Tätigkeit (alle Kostenträger). Praxen des Fachgebiets Allgemeinmedizin ' ||
+         '(Einzelpraxen und fachgleiche Gemeinschaftspraxen; hausärztliche Internisten zählen zur Inneren Medizin) und zum Vergleich alle Arztpraxen ohne fachübergreifende Berufsausübungsgemeinschaften und MVZ. Destatis veröffentlicht Anteile an den Einnahmen; die Euro-Beträge sind daraus berechnet (Anteil × Einnahmen), „Übrige Aufwendungen“ sind der Rest (Energie, Versicherungen, Kfz, Sonstiges). ' ||
+         'Der Reinertrag ist der Überschuss der ganzen Praxis vor Steuern, Altersvorsorge und Krankenversicherung der Inhaber; er verteilt sich auf ' ||
+         (SELECT replace(round(max(value) FILTER (WHERE item = 'inhaber') / max(value) FILTER (WHERE item = 'praxen'), 2)::VARCHAR, '.', ',') FROM hak WHERE fach = 'allgemeinmedizin' AND year = getvariable('ha_ks')) ||
+         ' Inhaberinnen und Inhaber je Praxis (' || getvariable('ha_ks') || ') und ist kein Gehalt einer Person. Quelle: Statistisches Bundesamt (Destatis), Statistische Berichte Kostenstrukturstatistik im medizinischen Bereich ' || getvariable('ha_ks0') || '–' || getvariable('ha_ks') || '.' || getvariable('rinfo') ::INFO
+FROM hak
+WHERE kind IN ('aufwendungen', 'reinertrag') AND (fach = 'allgemeinmedizin' OR year = getvariable('ha_ks'))
+ORDER BY CASE fach WHEN 'allgemeinmedizin' THEN year ELSE 9999 END,
+         CASE item WHEN 'personal' THEN 1 WHEN 'miete' THEN 2 WHEN 'material' THEN 3 WHEN 'abschreibungen' THEN 4 WHEN 'uebrige' THEN 5 ELSE 6 END;
+
+-- Einnahmen nach Herkunft, und Einnahmen, Aufwendungen, Reinertrag über die Jahre
+SELECT 5::COL; SELECT 340::HEIGHT;
+SELECT make_date(year, 7, 1) ::XAXIS, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER, item_de ::CATEGORY, round(v, 1) ::LINECHART, ' Tsd.'::YFORMAT, 'top'::LEGEND,
+       'Einnahmen:#5a6fc0; Aufwendungen:#c03a62; Reinertrag:#127a72'::COLORS,
+       (SELECT 'Allgemeinmedizin ' || y0 || '–' || y1 || CASE WHEN getvariable('preis_real') THEN ' (real)' ELSE '' END || ': Aufwendungen je Praxis ' ||
+               CASE WHEN a < 0 THEN '−' ELSE '+' END || round(abs(a))::INT || ' %, Reinertrag ' || CASE WHEN r < 0 THEN '−' ELSE '+' END || round(abs(r))::INT || ' %'
+        FROM (SELECT min(year) AS y0, max(year) AS y1,
+                     100 * (arg_max(v, year) FILTER (WHERE item = 'aufwendungen') / arg_min(v, year) FILTER (WHERE item = 'aufwendungen') - 1) AS a,
+                     100 * (arg_max(v, year) FILTER (WHERE item = 'reinertrag') / arg_min(v, year) FILTER (WHERE item = 'reinertrag') - 1) AS r
+              FROM hak WHERE fach = 'allgemeinmedizin' AND kind = 'summe')) ::TITLE,
+       'Mittelwerte je Praxis für Allgemeinmedizin (Tsd. €). Erhebungsjahre ' || (SELECT string_agg(DISTINCT year::VARCHAR, ', ' ORDER BY year::VARCHAR) FROM hak WHERE fach = 'allgemeinmedizin' AND kind = 'summe') ||
+         ' (bis 2019 alle vier Jahre, seit 2021 jährlich; Werte wie im Zeitvergleich des Berichts ' || getvariable('ha_ks') || '). Einnahmen ' || getvariable('ha_ks') || ': ' ||
+         (SELECT string_agg(item_de || ' ' || replace(round(pct, 1)::VARCHAR, '.', ',') || ' %', ', ' ORDER BY item) FROM hak WHERE fach = 'allgemeinmedizin' AND kind = 'einnahmen' AND year = getvariable('ha_ks')) ||
+         '. Kassenabrechnung ist nicht dasselbe wie das KBV-Honorar: andere Abgrenzung (Praxis statt Arzt, alle Kassenarten der Abrechnung, Stichprobe statt Vollerhebung) und andere Zuordnung zum Fachgebiet. Quelle: Destatis, Kostenstrukturstatistik im medizinischen Bereich.' || getvariable('rinfo') ::INFO
+FROM hak WHERE fach = 'allgemeinmedizin' AND kind = 'summe'
+ORDER BY year, item;
+
+-- Hausärzte je 100 000 Einwohner
+SELECT 6::COL; SELECT 330::HEIGHT;
+WITH p AS (SELECT year, population FROM read_parquet(getvariable('root') || '/macro.parquet')),
+s AS (
+  SELECT year, 'Hausärzte (Köpfe am 31.12.)' AS s, value AS x FROM haa WHERE gruppe = 'hausaerzte' AND measure = 'je_100000'
+  UNION ALL
+  SELECT h.year, 'nach Teilnahmeumfang (4. Q.)', 100000 * h.aerzte_tu / p.population FROM ha_h h JOIN p USING (year) WHERE h.gruppe = 'hausaerzte' AND h.q = 4
+  UNION ALL
+  SELECT year, 'Kinder- und Jugendärzte (Köpfe)', value FROM haa WHERE gruppe = 'kinder' AND measure = 'je_100000')
+SELECT make_date(year, 12, 31) ::XAXIS, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER, s ::CATEGORY, round(x, 1) ::LINECHART, 'top'::LEGEND,
+       'Hausärzte (Köpfe am 31.12.):#127a72; nach Teilnahmeumfang (4. Q.):#5fb3a9; Kinder- und Jugendärzte (Köpfe):#c27a1a'::COLORS,
+       (SELECT replace(round(max(value) FILTER (WHERE year = getvariable('ha_bar')), 1)::VARCHAR, '.', ',') || ' Hausärzte je 100 000 Einwohner am 31.12.' || getvariable('ha_bar') || ' (' || getvariable('ha_bar0') || ': ' ||
+               replace(round(max(value) FILTER (WHERE year = getvariable('ha_bar0')), 1)::VARCHAR, '.', ',') || ')' FROM haa WHERE gruppe = 'hausaerzte' AND measure = 'je_100000') ::TITLE,
+       'Hausärzte und Kinder- und Jugendärzte je 100 000 Einwohner (Jahresdurchschnitt der Bevölkerung). Köpfe: Bundesarztregister der KBV, Stand 31.12., hausärztliche Versorgung nach der Bedarfsplanungs-Richtlinie (ohne Kinder- und Jugendmedizin; nach § 73 Abs. 1a SGB V gehören diese auch zur hausärztlichen Versorgung). Nach Teilnahmeumfang: KBV-Honorarbericht, Allgemeinmediziner und hausärztliche Internisten im 4. Quartal, ein voller Versorgungsauftrag oder über 30 Wochenstunden zählt 1, weniger 0,25 bis 0,75. Die beiden KBV-Zählungen grenzen etwas anders ab (Register gegen Abrechnung).' ::INFO
+FROM s ORDER BY year, s;
+
+-- age structure
+SELECT 6::COL; SELECT 330::HEIGHT;
+WITH a AS (
+  SELECT year, value,
+         CASE WHEN measure IN ('alter_bis34', 'alter_35_39', 'alter_40_49') THEN 'unter 50' WHEN measure = 'alter_50_59' THEN '50–59' WHEN measure = 'alter_60_65' THEN '60–65' ELSE 'über 65' END AS ag,
+         CASE WHEN measure IN ('alter_bis34', 'alter_35_39', 'alter_40_49') THEN 1 WHEN measure = 'alter_50_59' THEN 2 WHEN measure = 'alter_60_65' THEN 3 ELSE 4 END AS o
+  FROM haa WHERE gruppe = 'hausaerzte' AND measure LIKE 'alter%')
+SELECT year::VARCHAR ::XAXIS, ag ::CATEGORY, sum(value) ::BARCHART_STACKED_PERCENT, 'bottom'::LEGEND,
+       'unter 50:#5fb3a9; 50–59:#127a72; 60–65:#c27a1a; über 65:#c03a62'::COLORS,
+       (SELECT replace(round(100 * sum(value) FILTER (WHERE year = getvariable('ha_bar') AND measure IN ('alter_60_65', 'alter_ueber65')) / sum(value) FILTER (WHERE year = getvariable('ha_bar') AND measure LIKE 'alter%'), 1)::VARCHAR, '.', ',') ||
+               ' % der Hausärzte sind 60 Jahre oder älter (' || getvariable('ha_bar0') || ': ' ||
+               replace(round(100 * sum(value) FILTER (WHERE year = getvariable('ha_bar0') AND measure IN ('alter_60_65', 'alter_ueber65')) / sum(value) FILTER (WHERE year = getvariable('ha_bar0') AND measure LIKE 'alter%'), 1)::VARCHAR, '.', ',') || ' %)'
+        FROM haa WHERE gruppe = 'hausaerzte') ::TITLE,
+       'Altersstruktur der Hausärzte (hausärztliche Versorgung ohne Kinder- und Jugendmedizin), Anteile in %, Stand 31.12. Über 65: ' ||
+         (SELECT replace(format('{:,}', value::INT), ',', '.') FROM haa WHERE gruppe = 'hausaerzte' AND measure = 'alter_ueber65' AND year = getvariable('ha_bar')) || ' Ärztinnen und Ärzte am 31.12.' || getvariable('ha_bar') || '. Quelle: KBV, Statistische Informationen aus dem Bundesarztregister.' ::INFO
+FROM a
+GROUP BY year, ag, o
+ORDER BY year, o;
+
+-- Zulassung or Anstellung
+SELECT 6::COL; SELECT 330::HEIGHT;
+WITH t AS (SELECT year,
+                  max(value) FILTER (WHERE measure = 'insgesamt') AS n,
+                  sum(value) FILTER (WHERE measure IN ('angestellt_einrichtung', 'angestellt_praxis')) AS ang,
+                  sum(value) FILTER (WHERE tabelle = '8') AS t8,
+                  sum(value) FILTER (WHERE tabelle = '8' AND measure NOT IN ('zulassung_voll', 'angestellt_ueber30h')) AS tz
+           FROM haa WHERE gruppe = 'hausaerzte' GROUP BY year)
+SELECT year::VARCHAR ::XAXIS, st ::CATEGORY, sum(value) ::BARCHART_STACKED, 'bottom'::LEGEND,
+       'Zugelassen:#127a72; Angestellt in einer Praxis:#5fb3a9; Angestellt in MVZ und Einrichtungen:#c27a1a'::COLORS,
+       (SELECT replace(round(100 * ang / n, 1)::VARCHAR, '.', ',') || ' % der Hausärzte sind angestellt (' || getvariable('ha_bar0') || ': ' ||
+               (SELECT replace(round(100 * ang / n, 1)::VARCHAR, '.', ',') FROM t WHERE year = getvariable('ha_bar0')) || ' %), ' ||
+               replace(round(100 * tz / t8, 1)::VARCHAR, '.', ',') || ' % arbeiten in Teilzeit'
+        FROM t WHERE year = getvariable('ha_bar')) ::TITLE,
+       'Hausärzte nach Teilnahmestatus am 31.12. (Personen): zugelassen (Vertragsärzte, einschließlich Jobsharing-Juniorpartner), angestellt in einer Praxis oder in einem Medizinischen Versorgungszentrum oder einer anderen Einrichtung. Teilzeit (Titel): hälftiger oder dreiviertel Versorgungsauftrag bzw. Anstellung bis 30 Wochenstunden, in % der Ärzte mit Angabe zum Umfang (' ||
+         (SELECT replace(round(100 * tz / t8, 1)::VARCHAR, '.', ',') FROM t WHERE year = getvariable('ha_bar0')) || ' % im Jahr ' || getvariable('ha_bar0') || '). Quelle: KBV, Bundesarztregister.' ::INFO
+FROM (SELECT year, value,
+             CASE measure WHEN 'angestellt_einrichtung' THEN 'Angestellt in MVZ und Einrichtungen' WHEN 'angestellt_praxis' THEN 'Angestellt in einer Praxis' ELSE 'Zugelassen' END AS st,
+             CASE measure WHEN 'angestellt_einrichtung' THEN 3 WHEN 'angestellt_praxis' THEN 2 ELSE 1 END AS o
+      FROM haa WHERE gruppe = 'hausaerzte' AND tabelle = '1.0' AND measure NOT IN ('insgesamt', 'ermaechtigt'))
+GROUP BY year, st, o
+ORDER BY year, o;
+
+-- hausarztzentrierte Versorgung (§ 73b SGB V), paid by the Krankenkassen outside the KV
+SELECT 6::COL; SELECT 330::HEIGHT;
+SELECT year::VARCHAR ::XAXIS, round(v / 1000, 2) ::BARCHART, ' Mrd.'::YFORMAT,
+       replace(round(hzv_eur_je_vers, 2)::VARCHAR, '.', ',') AS "Je Versicherten" ::TOOLTIP, replace(round(100 * hzv_mio / aerzte_mio, 1)::VARCHAR, '.', ',') AS "Anteil" ::TOOLTIP,
+       '{y} Mrd. € ({Je Versicherten} € je Versicherten' || getvariable('nom') || ', {Anteil} % der ärztlichen Behandlung)'::TOOLTIP_FORMAT,
+       (SELECT 'Hausarztzentrierte Versorgung: ' || replace(round(v / 1000, 1)::VARCHAR, '.', ',') || ' Mrd. € im Jahr ' || year || getvariable('in_p') || ', ' ||
+               replace(round(100 * hzv_mio / aerzte_mio, 1)::VARCHAR, '.', ',') || ' % der ärztlichen Behandlung' FROM hazv WHERE year = getvariable('ha_zv')) ::TITLE,
+       'Ausgaben der Krankenkassen für die hausarztzentrierte Versorgung (§ 73b SGB V, Konto 04080 der Jahresrechnung KJ1, Mrd. €). Die Kassen schließen diese Verträge direkt mit Hausärzteverbänden; das Geld fließt an der Kassenärztlichen Vereinigung vorbei und fehlt im KBV-Honorar (am meisten in Baden-Württemberg und Bayern). Je Versicherten ' ||
+         (SELECT string_agg(year || ' ' || CASE WHEN hzv_chg_pct < 0 THEN '−' ELSE '+' END || replace(round(abs(hzv_chg_pct), 1)::VARCHAR, '.', ',') || ' %', ', ' ORDER BY year) FROM hazv WHERE hzv_chg_pct IS NOT NULL) ||
+         ' (nominal). Anteil: an der „Summe ärztliche Behandlung“ der KJ1 (' || (SELECT replace(round(va / 1000, 1)::VARCHAR, '.', ',') FROM hazv WHERE year = getvariable('ha_zv')) || ' Mrd. € im Jahr ' || getvariable('ha_zv') || getvariable('in_p') || ', Tab „GKV nach Bereichen“: Ärzte (ambulant)). Quelle: BMG, KJ1.' || getvariable('rinfo') ::INFO
+FROM hazv ORDER BY year;
+
+SELECT 12::COL;
+SELECT '- **Hausärzte** heißen hier, wie in der Bedarfsplanung, Allgemeinmediziner, praktische Ärzte und hausärztlich tätige Internisten. Kinder- und Jugendärzte gehören nach § 73 SGB V auch zur hausärztlichen Versorgung; der KBV-Honorarbericht und das Bundesarztregister weisen sie getrennt aus, hier nur in der Kurve je 100 000 Einwohner.
+- **Drei Geldgrößen, drei Abgrenzungen.** *KBV-Honorar* (' || replace(round((SELECT v FROM hay WHERE gruppe = 'hausaerzte' AND year = getvariable('ha_full')) / 1e9, 1)::VARCHAR, '.', ',') || ' Mrd. € im Jahr ' || getvariable('ha_full') || getvariable('in_p') || '): was die Kassenärztlichen Vereinigungen den Hausärzten für GKV-Patienten auszahlen. *Hausarztzentrierte Versorgung* (KJ1, § 73b): zusätzlich, direkt von den Kassen. *Kostenstruktur* (Destatis): Einnahmen einer Praxis aus allen Quellen, auch Privatpatienten. Auf anderen Seiten stehen größere Summen: die GKV-Ausgaben für **Ärzte (ambulant)** (Tab „GKV nach Bereichen“: alle Fachgruppen, Psychotherapie, Dialyse-Sachkosten, Selektivverträge) und die **Arztpraxen** der Gesundheitsausgabenrechnung (Geldflüsse: alle Ausgabenträger, auch private Haushalte und PKV).
+- **Entbudgetierung.** Seit dem 1. Oktober 2025 werden die hausärztlichen Leistungen (EBM-Kapitel 3 und Hausbesuche) ohne Mengenbegrenzung zu den Preisen der Euro-Gebührenordnung bezahlt (Gesundheitsversorgungsstärkungsgesetz, § 87a Abs. 3c SGB V). Die KBV-Daten enden mit dem ' || getvariable('ha_n') || '. Quartal ' || getvariable('ha_y') || ', zeigen die Wirkung also noch nicht; im Jahr ' || getvariable('ha_full') || ' lag die Auszahlungsquote der Hausärzte bei rund ' ||
+         (SELECT round(aq)::INT FROM hay WHERE gruppe = 'hausaerzte' AND year = getvariable('ha_full')) || ' %.
+- **Nicht enthalten:** Honorare aus der Behandlung von Privatpatienten (nur in der Kostenstruktur), das Zi-Praxis-Panel (nur Kostensätze, über die KBV zitiert).'::MARKDOWN,
+       'caution: Was hier „Hausärzte“ und „Honorar“ heißt'::MARKDOWN_TONE;
 
 
 -- ================================================================ Federal budget

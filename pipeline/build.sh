@@ -15,6 +15,7 @@
 #   intl/      build_intl.sql      OECD and Eurostat comparison
 #   gbe/       build_gbe.sql       price-adjusted health spending and health price index (Destatis via GBE-Bund)
 #   then build_cpi_monthly.sql: monthly CPI (61111-0002) plus the BMWE projection (estimates.csv) -> cpi_monthly.parquet
+#   then build_hausaerzte.sql: GKV-Honorar, Kostenstruktur, Zahl der Hausärzte, HzV (kbv/, destatis/kostenstruktur/, gkv/) -> ha_*.parquet
 #   then care_break.sh: Pflege vorher/nachher (care_std, care_break_*), build_care_reform.sql: PSG II 2016 → 2018 (care_reform*), and demography/run.sh: age-structure correction and outlook with credentia (demo_*.parquet)
 # then translate.sql (German category names from i18n_de.csv) and
 # writes <out>/meta.json (build time, files, coverage per source).
@@ -27,7 +28,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --raw) RAW="$2"; shift 2 ;;
     --out) OUT="$2"; shift 2 ;;
-    *) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+    *) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
   esac
 done
 DEFAULT_DUCKDB="$REPO/.cache/tools/duckdb-v1.5.6/duckdb"
@@ -58,6 +59,11 @@ fi
 if [ -f "$RAW/gkv/spv_empfaenger_leistungsart.csv" ] && [ -f "$TMP/spv_years.parquet" ] && [ -f "$RAW/destatis/12411-0005.csv" ]; then
   echo "== care reform"
   "$DUCKDB" -cmd "SET VARIABLE raw = '$RAW'; SET VARIABLE out = '$TMP'; SET VARIABLE betraege_csv = '$HERE/spv_leistungsbetraege.csv';" -f "$HERE/build_care_reform.sql" </dev/null
+fi
+# Hausärzte: KBV-Honorarbericht, Destatis-Kostenstruktur, Bundesarztregister, KJ1 § 73b (Kassen und Haushalt, Tab „Hausärzte“)
+if [ -f "$RAW/kbv/honorar_bund.csv" ] && [ -f "$RAW/kbv/bar_bund.csv" ] && [ -f "$RAW/destatis/kostenstruktur/kostenstruktur_long.csv" ] && [ -f "$TMP/macro.parquet" ]; then
+  echo "== hausaerzte"
+  "$DUCKDB" -cmd "SET VARIABLE raw = '$RAW'; SET VARIABLE out = '$TMP';" -f "$HERE/build_hausaerzte.sql" </dev/null
 fi
 # Demografie-Korrektur und Ausblick (credentia), when the population tables are there
 if [ -f "$RAW/destatis/12421-0002.csv" ]; then

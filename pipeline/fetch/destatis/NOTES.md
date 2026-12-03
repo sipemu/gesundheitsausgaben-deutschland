@@ -610,3 +610,35 @@ Hierarchy of **23611-0004** (checked against 2024 sums):
   - `DINSG` Deutschland insgesamt (region_classifying, 1 values): `DG`=Deutschland
 
 
+
+## Kostenstruktur der Arztpraxen (tab „Hausärzte“): Statistischer Bericht, not GENESIS
+
+Fetched 2026-12-04. GENESIS 52571-0001 … -0008 („Kostenstrukturstatistik im medizinischen Bereich“) hold only the
+years 2003 and 2007 (checked with `fetch_genesis.py`, files not kept). The current results are the annual XLSX reports
+„Statistischer Bericht – Kostenstrukturstatistik im medizinischen Bereich“ (successor of Fachserie 2 Reihe 1.6.1, last
+for 2019), page https://www.destatis.de/DE/Themen/Branchen-Unternehmen/Dienstleistungen/Publikationen/_publikationen-innen-kostenstruktur-medizinischer-Bereich.html
+
+```sh
+pipeline/fetch/destatis/fetch_kostenstruktur.sh      # -> .cache/raw/destatis/kostenstruktur/kostenstruktur-med-bereich-<year>.xlsx
+                                                     #    + kostenstruktur_long.csv (kostenstruktur_to_csv.py)
+```
+
+* Berichtsjahre 2022, 2023, 2024 (Artikelnummer 2020161<yy>7005; report 2024 published 2026). Each report has layout
+  sheets and machine-readable sheets `csv-52571-*`; the converter reads only the latter: the per-practice tables by
+  Fachgebiet (rows „insgesamt“ / „insgesamt“) and the time comparison (Einnahmen, Aufwendungen, Reinertrag je Praxis
+  in 1 000 €: 2015, 2019, 2021–2024). `/` (Zahlenwert nicht sicher genug) → empty. Sheet numbers differ between the
+  reports (2022: Aufwendungen in csv-52571-08, 2024 in -09), so columns are found by name.
+* Fachgebiet „Allgemeinmedizin“ (2022: „Praxen für Allgemeinmedizin“); the Fachgebiet tables cover practices without
+  fachübergreifende Berufsausübungsgemeinschaften and MVZ; comparison row „Arztpraxen ohne fachübergreifende BAG und MVZ“.
+* Published per practice: Einnahmen (1 000 €) and their shares (Kassenabrechnung, Privatabrechnung, sonstige
+  selbstständige Tätigkeit: „/“ for Allgemeinmedizin); Aufwendungen by type and Reinertrag in % of Einnahmen; tätige
+  Personen; hochgerechnete Praxen and Inhaber. `build_hausaerzte.sql` turns the shares into 1 000 € (share × Einnahmen,
+  marked `derived`); „Sonstige (Rest)“ and „Übrige Aufwendungen“ are remainders. Checks: Einnahmen = Aufwendungen +
+  Reinertrag (±2, rounding); Aufwandsarten + Reinertrag = 100 % (±0,5). 2024 Allgemeinmedizin: Einnahmen 583,
+  Aufwendungen 310, Reinertrag 273 Tsd. € je Praxis; 25 242 Praxen, 34 178 Inhaber. (2023 shows the same number of
+  Praxen as 2022, 23 467, as published.)
+* Reinertrag = Einnahmen − Aufwendungen of the whole practice, before taxes, the owners' pension and health insurance;
+  not the income of one doctor (1,35 owners per practice in 2024).
+* **Licence:** Impressum of every report: „© Statistisches Bundesamt (Destatis), 2026. Vervielfältigung und Verbreitung,
+  auch auszugsweise, mit Quellenangabe gestattet.“ Attribution: „Quelle: Statistisches Bundesamt (Destatis),
+  Statistischer Bericht Kostenstrukturstatistik im medizinischen Bereich <Jahr>“.

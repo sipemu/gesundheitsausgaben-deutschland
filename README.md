@@ -63,7 +63,7 @@ geht.
 | **Übersicht** (Startseite) | Wie viel 2025 und 2026, und wo wächst es? | Kennzahlen (Gesundheitsausgaben 2025 als Prognose, GKV 1. Hj. 2026, GKV-Schätzung 2026, Zusatzbeitrag, Bundeshaushalt, Saldo Gesundheitsfonds); Wachstum nach GKV-Bereich; Brücke des Anstiegs 2025; GKV je Quartal seit 2023; Ausgaben seit 1992; Saldo Kassen und Gesundheitsfonds |
 | **Geldflüsse** | Wer zahlt, welche Einrichtungen, welche Leistungen? | jedes Jahr 1992–2024 und jeder Ausgabenträger: Sankey Ausgabenträger → Einrichtung → Leistung; Drilldown-Treemap; Heatmaps „wer zahlt wofür“; Verlauf nach Ausgabenträger, Leistungsart und Einrichtung (Mrd. €, je Einwohner, % des BIP; in Preisen 2017 wahlweise mit Verbraucherpreisen oder mit dem Preisindex der Gesundheitsausgaben je Kategorie); Preisindex je Einrichtung seit 1992 |
 | **Krankheiten** | Welche Krankheiten, Altersgruppen, Patienten kosten am meisten? | ICD-10-Drilldown (21 Kapitel → 130 Gruppen), teuerste Diagnosen, Kosten je Kopf nach Alter und Geschlecht, Altersprofil je Kapitel, Einrichtungen je Kapitel, Veränderung 2015–2024 |
-| **Kassen und Haushalt** | Wie steht es um die Kassen? | GKV nach Bereichen (Tabelle, Quartale, Wachstums-Heatmap); Einnahmen des Gesundheitsfonds, Zusatzbeiträge aller Kassen, Finanzergebnis nach Kassenart, Schätzerkreis 2025–2027; Pflegeversicherung; private Krankenversicherung; Bundeshaushalt Gesundheit 2024–2027. Schalter „Werte“: nominal oder in Preisen 2017 (Verbraucherpreisindex; ab November 2026 und für 2027 mit der Herbstprojektion 2026 der Bundesregierung, mit * markiert) |
+| **Kassen und Haushalt** | Wie steht es um die Kassen? | GKV nach Bereichen (Tabelle, Quartale, Wachstums-Heatmap); Einnahmen des Gesundheitsfonds, Zusatzbeiträge aller Kassen, Finanzergebnis nach Kassenart, Schätzerkreis 2025–2027; Pflegeversicherung; private Krankenversicherung; Bundeshaushalt Gesundheit 2024–2027; Hausärzte (GKV-Honorar je Quartal 2013–2024 Q3 gegen Fachärzte, je Arzt und je Fall, Auszahlungsquote, Kostenstruktur einer Praxis für Allgemeinmedizin, Hausärzte je 100 000 Einwohner, Alter und Anstellung, hausarztzentrierte Versorgung nach § 73b). Schalter „Werte“: nominal oder in Preisen 2017 (Verbraucherpreisindex; ab November 2026 und für 2027 mit der Herbstprojektion 2026 der Bundesregierung, mit * markiert) |
 | **Treiber und Ausblick** | Warum wachsen die Ausgaben, und welche Szenarien gibt es bis 2035? | *Demografie-Korrektur:* Altersprofil der Kosten (Bayes-Modell mit credentia), Altersstruktur-Index 1992–2045 (Bevölkerungsvarianten V1–V5), Ausgaben je Kopf nominal, altersbereinigt, alters- und preisbereinigt. *Mehr Versorgung:* das Plus 2015 → 2024 nach Leistungsart, Einrichtung, Alter und Krankheit, Schalter Verbraucher- oder Gesundheitspreise. *Ausblick bis 2035:* Treibermodell und 2000 simulierte Pfade für 60 Szenarien, Rückblick-Test, Zerlegung. Dazu Preise, Krankenhäuser, Pflege (mit der Pflegereform 2017: Sprung der Pflegeversicherung 2016 → 2018 zerlegt in Demografie, Überleitung, neue Empfänger, Ausgaben je Empfänger, erweiterte Leistungen), Personal |
 | **Vergleich** | Bundesländer und Staaten | Karte und Rangfolge je Land (je Kopf, % des BIP, GKV je Versicherten), Finanzierung je Land; OECD: Anteil am BIP, Ausgaben und Lebenserwartung, Funktionen im EU-Vergleich, Selbstzahleranteil |
 | **Daten** | Woher, wie nachnutzen? | jede Quelle mit Zeitraum und Lizenz, Einschränkungen, ein DuckDB-Beispiel |
@@ -74,7 +74,7 @@ er richtig, wenn neue Daten kommen.
 ## Wie es gemacht ist
 
 ```
-Rohdaten (Destatis, GBE-Bund, BMG, BAS, GKV-Spitzenverband, PKV-Verband, bundeshaushalt.de, Länder, OECD, Eurostat)
+Rohdaten (Destatis, GBE-Bund, BMG, BAS, GKV-Spitzenverband, KBV, PKV-Verband, bundeshaushalt.de, Länder, OECD, Eurostat)
    │  pipeline/fetch/<quelle>/   Abruf-Skripte und Notizen je Quelle
    ▼
 .cache/raw/<quelle>/             Downloads und aufbereitete CSVs
@@ -192,6 +192,9 @@ scripts/publish-pages.sh               # site/ als neuer Commit nach gh-pages
 | BMG | Finanzen der Pflegeversicherung | 1995–2025 | unverändert mit Quellenangabe |
 | BMG, Geschäftsstatistik der Pflegekassen; SGB XI | Leistungsempfänger der Pflegeversicherung nach Pflegestufe/-grad, Leistungsart und Alter, Überleitungsfälle, Anträge; Leistungsbeträge je Stufe/Grad (§§ 36, 37, 41, 43, 45b, 123 SGB XI) | 1995–2025 (Leistungsart × Stufe/Grad: 2016–2018) | unverändert mit Quellenangabe; Gesetzestext amtlich, gemeinfrei |
 | PKV-Verband, Zahlenportal | Leistungen der privaten Krankenversicherung | 2015–2025 | Quellenangabe |
+| KBV, Honorarbericht nach § 87c SGB V (Kennzahlen der Abrechnungsgruppen) | GKV-Honorar, Ärzte, Fälle, Auszahlungsquote je Abrechnungsgruppe (Bund) | 2013 Q1 – 2024 Q3 | Verbreitung mit Quellenangabe in der Form der KBV gestattet, Werte unverändert |
+| KBV, Bundesarztregister | Hausärzte nach Teilnahmestatus, Alter, Umfang (31.12.) | 2013–2025 | Zitieren mit Quellenangabe (Impressum der KBV) |
+| Destatis, Statistischer Bericht Kostenstrukturstatistik im medizinischen Bereich (nicht in GENESIS) | Einnahmen, Aufwendungen, Reinertrag je Praxis nach Fachgebiet | 2015, 2019, 2021–2024 | © Destatis, Verbreitung mit Quellenangabe gestattet |
 | bundeshaushalt.de | Einzelplan 15, Sondervermögen Kap. 6093 | 2024–2027 (Entwurf) | amtliche Daten, frei |
 | AG GGRdL / Regionaldatenbank | Ausgaben je Land, Ausgabenträger, GKV je Versicherten | 2008–2024 | Wiedergabe mit Quellenangabe |
 | BKG, VG2500 | Ländergrenzen für die Karte | – | dl-de/by-2-0 |
