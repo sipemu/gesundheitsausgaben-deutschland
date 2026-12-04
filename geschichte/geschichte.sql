@@ -199,7 +199,7 @@ SELECT 'Die Gesundheitsausgaben in Deutschland wachsen seit Jahrzehnten schnelle
        'plain'::MARKDOWN_STYLE;
 
 SELECT 6::COL; SELECT '27vh'::HEIGHT;
-SELECT make_date(year, 7, 1) ::XAXIS, round(bn, 1) ::BARCHART, CASE kind WHEN 'Projektion' THEN 'Ausgaben (Projektion)' ELSE 'Ausgaben' END ::CATEGORY, 'Ausgaben:#127a72; Ausgaben (Projektion):#9fd6cf'::COLORS, 'none'::LEGEND,
+SELECT make_date(year, 7, 1) ::XAXIS, 'none'::HOVER_FOCUS, round(bn, 1) ::BARCHART, CASE kind WHEN 'Projektion' THEN 'Ausgaben (Projektion)' ELSE 'Ausgaben' END ::CATEGORY, 'Ausgaben:#127a72; Ausgaben (Projektion):#9fd6cf'::COLORS, 'none'::LEGEND,
        round(pct, 1) AS "% des BIP" ::LINECHART, '% des BIP'::Y2, 'percent'::Y2FORMAT, 'Mrd. €'::YTITLE,
        ' Mrd. €'::YFORMAT, '%Y'::XFORMAT,
        year::VARCHAR || CASE WHEN kind = 'Projektion' THEN ' (Projektion)' ELSE '' END AS "Jahr" ::TOOLTIP,
@@ -213,7 +213,7 @@ SELECT make_date(year, 7, 1) ::XAXIS, round(bn, 1) ::BARCHART, CASE kind WHEN 'P
 FROM tot ORDER BY year;
 
 SELECT 6::COL; SELECT '27vh'::HEIGHT;
-SELECT round(usd_ppp_pc) ::XAXIS, life_exp ::SCATTER, '$'::XFORMAT, 'Ausgaben je Einwohner, US-$ KKP'::XTITLE, 'Lebenserwartung bei Geburt (Jahre)'::YTITLE,
+SELECT round(usd_ppp_pc) ::XAXIS, 'none'::HOVER_FOCUS, life_exp ::SCATTER, '$'::XFORMAT, 'Ausgaben je Einwohner, US-$ KKP'::XTITLE, 'Lebenserwartung bei Geburt (Jahre)'::YTITLE,
        CASE WHEN iso3 = 'DEU' THEN 'Deutschland' ELSE 'Übrige OECD' END ::CATEGORY,
        'Deutschland:#c03a62; Übrige OECD:#127a72'::COLORS, 'none'::LEGEND,
        country ::LABEL, 8::LABEL_TOP, usd_ppp_pc ::RANK, 6::SIZE,
@@ -244,7 +244,7 @@ SELECT 'Ältere Menschen brauchen im Mittel mehr Versorgung: Ab 85 Jahren sind d
        'plain'::MARKDOWN_STYLE;
 
 SELECT 6::COL; SELECT '27vh'::HEIGHT;
-SELECT age ::XAXIS, kind ::CATEGORY, round(r, 2) ::LINECHART, 'none'::POINTS,
+SELECT age ::XAXIS, 'none'::HOVER_FOCUS, kind ::CATEGORY, round(r, 2) ::LINECHART, 'none'::POINTS,
        round(r_lo, 2) ::YMIN, round(r_hi, 2) ::YMAX, 1::REFLINE, 'Kosten je Kopf (Bevölkerungsmittel = 1)'::YTITLE,
        'Modell (credentia):#111827; beobachtet 2015:#cfe6e2; beobachtet 2020:#9fd6cf; beobachtet 2023:#3bb3a6; beobachtet 2024:#0b5d5e'::COLORS, 'bottom'::LEGEND,
        '{series}: {y}'::TOOLTIP_FORMAT,
@@ -254,7 +254,7 @@ SELECT age ::XAXIS, kind ::CATEGORY, round(r, 2) ::LINECHART, 'none'::POINTS,
 FROM prof ORDER BY kind, age_from;
 
 SELECT 6::COL; SELECT '27vh'::HEIGHT;
-SELECT make_date(year, 7, 1) ::XAXIS, variant ::CATEGORY, round(share65, 1) ::LINECHART, 'none'::POINTS, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER,
+SELECT make_date(year, 7, 1) ::XAXIS, 'none'::HOVER_FOCUS, variant ::CATEGORY, round(share65, 1) ::LINECHART, 'none'::POINTS, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER,
        'percent'::YFORMAT, 'Anteil 65+ an der Bevölkerung'::YTITLE,
        round(d, 3) AS "Index" ::TOOLTIP, '{series}: {y} % (Altersstruktur-Index {Index})'::TOOLTIP_FORMAT,
        'Ist:#111827; Mittel (V2):#127a72; Älter (V4):#c03a62; Jünger (V5):#2ca02c'::COLORS, 'bottom'::LEGEND,
@@ -285,7 +285,7 @@ SELECT 'Rechnet man die Alterung heraus, bleibt der größte Teil des Wachstums 
 FROM hist;
 
 SELECT 6::COL; SELECT '27vh'::HEIGHT;
-SELECT make_date(year, 7, 1) ::XAXIS, s ::CATEGORY, round(v) ::LINECHART, 'none'::POINTS, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER, '€'::YFORMAT,
+SELECT make_date(year, 7, 1) ::XAXIS, 'none'::HOVER_FOCUS, s ::CATEGORY, round(v) ::LINECHART, 'none'::POINTS, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER, '€'::YFORMAT,
        make_date(getvariable('base_year'), 7, 1) ::XLINE, 'Bezugsjahr ' || getvariable('base_year') ::XLINE_LABEL,
        'Je Einwohner:#c03a62; Altersbereinigt:#127a72; Alters- und preisbereinigt:#2ca02c'::COLORS, 'top'::LEGEND,
        '/d/drivers'::LINK,
@@ -299,7 +299,7 @@ LATERAL (VALUES ('Je Einwohner', h.per_head, h.std_per_head), ('Altersbereinigt'
 ORDER BY year, s;
 
 SELECT 6::COL; SELECT '27vh'::HEIGHT;
-SELECT part ::XAXIS, round(100 * v / sum(v) OVER (), 1) ::BARCHART, 'percent'::YFORMAT, 1::FLIP,
+SELECT part ::XAXIS, 'none'::HOVER_FOCUS, round(100 * v / sum(v) OVER (), 1) ::BARCHART, 'percent'::YFORMAT, 1::FLIP,
        part ::CATEGORY, 'Bevölkerungszahl:#9ca3af; Alterung:#c03a62; Ausgaben je Person gleichen Alters:#127a72'::COLORS, 'none'::LEGEND,
        '{y} % des Wachstums'::TOOLTIP_FORMAT,
        '/d/drivers'::LINK,
@@ -329,7 +329,7 @@ SELECT 'Was bleibt, wenn man Alterung und allgemeine Teuerung herausrechnet? Zwi
        'plain'::MARKDOWN_STYLE;
 
 SELECT 6::COL; SELECT '27vh'::HEIGHT;
-SELECT name ::XAXIS, round(d, 1) ::BARCHART, ' Mrd.'::YFORMAT, 1::FLIP, 0::REFLINE,
+SELECT name ::XAXIS, 'none'::HOVER_FOCUS, round(d, 1) ::BARCHART, ' Mrd.'::YFORMAT, 1::FLIP, 0::REFLINE,
        CASE WHEN d >= 0 THEN 'mehr' ELSE 'weniger' END ::CATEGORY, 'mehr:#c03a62; weniger:#2ca02c'::COLORS, 'none'::LEGEND,
        '{y} Mrd. €'::TOOLTIP_FORMAT,
        '/d/drivers?tab=Mehr%20Versorgung'::LINK,
@@ -340,7 +340,7 @@ FROM mv_service ORDER BY d DESC;
 
 SELECT 6::COL; SELECT '27vh'::HEIGHT;
 -- @lint_allow design/unsorted-bars   (Altersgruppen in Altersfolge)
-SELECT age ::XAXIS, round(d, 1) ::BARCHART, ' Mrd.'::YFORMAT,
+SELECT age ::XAXIS, 'none'::HOVER_FOCUS, round(d, 1) ::BARCHART, ' Mrd.'::YFORMAT,
        round(real_pct) AS "real je Kopf" ::TOOLTIP, round(popb / 1e6, 1) AS "Mio. Menschen" ::TOOLTIP,
        '{y} Mrd. € (je Kopf real {real je Kopf} %, {Mio. Menschen} Mio. Menschen ' || getvariable('base_year') || ')' ::TOOLTIP_FORMAT,
        '/d/drivers?tab=Mehr%20Versorgung'::LINK,
@@ -352,7 +352,7 @@ FROM mv_age ORDER BY age_from;
 SELECT 'Mehr Versorgung: Krankheiten und Krankenhaus' ::GUIDE_STEP;
 
 SELECT 6::COL; SELECT '27vh'::HEIGHT;
-SELECT name ::XAXIS, round(d, 1) ::BARCHART, ' Mrd.'::YFORMAT, 1::FLIP, 0::REFLINE,
+SELECT name ::XAXIS, 'none'::HOVER_FOCUS, round(d, 1) ::BARCHART, ' Mrd.'::YFORMAT, 1::FLIP, 0::REFLINE,
        CASE WHEN d >= 0 THEN 'mehr' ELSE 'weniger' END ::CATEGORY, 'mehr:#c03a62; weniger:#2ca02c'::COLORS, 'none'::LEGEND,
        '{y} Mrd. €'::TOOLTIP_FORMAT,
        '/d/drivers?tab=Mehr%20Versorgung'::LINK,
@@ -361,7 +361,7 @@ SELECT name ::XAXIS, round(d, 1) ::BARCHART, ' Mrd.'::YFORMAT, 1::FLIP, 0::REFLI
 FROM mv_icd ORDER BY d DESC;
 
 SELECT 6::COL; SELECT '27vh'::HEIGHT;
-SELECT make_date(year, 7, 1) ::XAXIS, m ::CATEGORY, round(v, 1) ::LINECHART, 'none'::POINTS, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER, 100::REFLINE,
+SELECT make_date(year, 7, 1) ::XAXIS, 'none'::HOVER_FOCUS, m ::CATEGORY, round(v, 1) ::LINECHART, 'none'::POINTS, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER, 100::REFLINE,
        'Index (2015 = 100)'::YTITLE, 'Fälle je bedarfsgew. Einwohner:#127a72; Reale Kosten je Fall:#c03a62'::COLORS, 'top'::LEGEND,
        '/d/drivers?tab=Krankenh%C3%A4user'::LINK,
        (SELECT 'Krankenhaus 2015 → 2024: Fälle je bedarfsgewichtetem Einwohner ' || CASE WHEN vol_ix >= 100 THEN '+' ELSE '−' END || abs(round(vol_ix - 100))::INT ||
@@ -386,7 +386,7 @@ SELECT 'Die Leistungsausgaben der sozialen Pflegeversicherung stiegen von rund '
 FROM cdec;
 
 SELECT 6::COL; SELECT '27vh'::HEIGHT;
-SELECT step ::XAXIS, round(bn, 1) ::WATERFALL, CASE WHEN i IN (1, 7) THEN 'total' END ::CATEGORY, ' Mrd.'::YFORMAT, 1::LOWER_GOOD,
+SELECT step ::XAXIS, 'none'::HOVER_FOCUS, round(bn, 1) ::WATERFALL, CASE WHEN i IN (1, 7) THEN 'total' END ::CATEGORY, ' Mrd.'::YFORMAT, 1::LOWER_GOOD,
        '/d/drivers?tab=Pflege'::LINK,
        (SELECT 'Pflege ' || any_value(y0) || ' → ' || any_value(y1) || ': rechnerisch ' || round(100 * max(bn) FILTER (WHERE i = 4) / (max(bn) FILTER (WHERE i = 7) - max(bn) FILTER (WHERE i = 1)))::INT ||
                ' % aus der Pflegequote, ' || round(100 * max(bn) FILTER (WHERE i = 3) / (max(bn) FILTER (WHERE i = 7) - max(bn) FILTER (WHERE i = 1)))::INT || ' % aus der Alterung'
@@ -395,7 +395,7 @@ SELECT step ::XAXIS, round(bn, 1) ::WATERFALL, CASE WHEN i IN (1, 7) THEN 'total
 FROM cdec ORDER BY i;
 
 SELECT 6::COL; SELECT '27vh'::HEIGHT;
-SELECT age ::XAXIS, year::VARCHAR ::CATEGORY, round(quote, 1) ::BARCHART, 'percent'::YFORMAT, 'top'::LEGEND,
+SELECT age ::XAXIS, 'none'::HOVER_FOCUS, year::VARCHAR ::CATEGORY, round(quote, 1) ::BARCHART, 'percent'::YFORMAT, 'top'::LEGEND,
        '2015:#9ca3af; 2023:#127a72'::COLORS, '{series}: {y} %'::TOOLTIP_FORMAT,
        '/d/drivers?tab=Pflege'::LINK,
        (SELECT 'Pflegequote der 75- bis 79-Jährigen: ' || replace(round(max(quote) FILTER (WHERE year = 2015), 1)::VARCHAR, '.', ',') || ' % (2015), ' ||
@@ -427,7 +427,7 @@ l AS (
   FROM read_parquet(getvariable('root') || '/spv_years.parquet') WHERE item_de = 'Leistungsausgaben' AND year >= 1999 AND year <= (SELECT max(year) FROM c)
   UNION ALL
   SELECT year, 'Trend 1999–2015 fortgesetzt (Median)', cf_bn, cf_q05, cf_q95 FROM c)
-SELECT make_date(year, 7, 1) ::XAXIS, s ::CATEGORY, round(v, 1) ::LINECHART, ' Mrd. €'::YFORMAT, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER,
+SELECT make_date(year, 7, 1) ::XAXIS, 'none'::HOVER_FOCUS, s ::CATEGORY, round(v, 1) ::LINECHART, ' Mrd. €'::YFORMAT, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER,
        round(lo, 1) ::BAND_LOWER, round(hi, 1) ::BAND_UPPER, 'top'::LEGEND,
        'Tatsächlich:#127a72; Trend 1999–2015 fortgesetzt (Median):#9ca3af'::COLORS,
        CASE WHEN s = 'Tatsächlich' THEN 'solid' ELSE 'flow' END ::LINESTYLE,
@@ -465,7 +465,7 @@ l AS (
   UNION ALL SELECT year, 'Szenario ohne Substitution', cf_bn_s1, cf_q05_s1, cf_q95_s1 FROM c
   UNION ALL SELECT 2016, 'Szenario mit halber Substitution', bn, bn, bn FROM t WHERE year = 2016
   UNION ALL SELECT year, 'Szenario mit halber Substitution', cf_bn_s05, cf_q05_s05, cf_q95_s05 FROM c)
-SELECT make_date(year, 7, 1) ::XAXIS, s ::CATEGORY, round(v, 1) ::LINECHART, ' Mrd.'::YFORMAT, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER,
+SELECT make_date(year, 7, 1) ::XAXIS, 'none'::HOVER_FOCUS, s ::CATEGORY, round(v, 1) ::LINECHART, ' Mrd.'::YFORMAT, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER,
        round(lo, 1) ::BAND_LOWER, round(hi, 1) ::BAND_UPPER, 'top'::LEGEND,
        'Tatsächlich:#127a72; Szenario ohne Substitution:#9ca3af; Szenario mit halber Substitution:#5fb3a9'::COLORS,
        CASE WHEN s <> 'Tatsächlich' THEN 'flow' WHEN year > (SELECT max(year) FROM read_parquet(getvariable('root') || '/gar_cube.parquet')) THEN 'dashed' ELSE 'solid' END ::LINESTYLE,
@@ -507,7 +507,7 @@ SELECT 'In der gesetzlichen Krankenversicherung ist das Wachstum aktuell. Ihre A
        'plain'::MARKDOWN_STYLE;
 
 SELECT 6::COL; SELECT '27vh'::HEIGHT;
-SELECT period ::XAXIS, round(chg_pct, 1) ::BARCHART, 'percent'::YFORMAT, 'center'::DATALABELS,
+SELECT period ::XAXIS, 'none'::HOVER_FOCUS, round(chg_pct, 1) ::BARCHART, 'percent'::YFORMAT, 'center'::DATALABELS,
        CASE WHEN period_end = getvariable('last_end') THEN 'jüngster Zeitraum' ELSE 'Gesamtjahr' END ::CATEGORY,
        'Gesamtjahr:#127a72; jüngster Zeitraum:#9fd6cf'::COLORS, 'none'::LEGEND,
        round(mio / 1000, 1) AS "Mrd. €" ::TOOLTIP, '{y} % je Versicherten ({Mrd. €} Mrd. €)'::TOOLTIP_FORMAT,
@@ -518,7 +518,7 @@ SELECT period ::XAXIS, round(chg_pct, 1) ::BARCHART, 'percent'::YFORMAT, 'center
 FROM gkv_g ORDER BY period_end;
 
 SELECT 6::COL; SELECT '27vh'::HEIGHT;
-SELECT period ::XAXIS, fund ::CATEGORY, round(balance_mio / 1000, 2) ::BARCHART, ' Mrd.'::YFORMAT, 0::REFLINE,
+SELECT period ::XAXIS, 'none'::HOVER_FOCUS, fund ::CATEGORY, round(balance_mio / 1000, 2) ::BARCHART, ' Mrd.'::YFORMAT, 0::REFLINE,
        'Alle Krankenkassen:#127a72; Gesundheitsfonds:#c27a1a'::COLORS, 'top'::LEGEND,
        '{series}: {y} Mrd. €'::TOOLTIP_FORMAT,
        '/d/insurance'::LINK,
@@ -556,7 +556,7 @@ WITH s AS (
   SELECT getvariable('dy1'), 'Szenario (Median)', spend_bn, spend_bn, spend_bn, spend_bn, spend_bn FROM hist WHERE year = getvariable('dy1')
   UNION ALL
   SELECT year, 'Szenario (Median)', bn, q05, q95, q25, q75 FROM sp WHERE variant = getvariable('g_var') AND inflation = getvariable('g_infl') AND versorgung = coalesce(getvariable('g_vers'), '1 % je Jahr'))
-SELECT make_date(year, 7, 1) ::XAXIS, s ::CATEGORY, round(v, 1) ::LINECHART, ' Mrd.'::YFORMAT, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER,
+SELECT make_date(year, 7, 1) ::XAXIS, 'none'::HOVER_FOCUS, s ::CATEGORY, round(v, 1) ::LINECHART, ' Mrd.'::YFORMAT, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER,
        round(l90, 1) ::BAND_LOWER, round(h90, 1) ::BAND_UPPER, round(l50, 1) ::BAND_LOWER, round(h50, 1) ::BAND_UPPER,
        'Ist:#111827; Szenario (Median):#127a72'::COLORS, 'top'::LEGEND,
        CASE WHEN year > getvariable('dy1') THEN 'flow' ELSE 'solid' END ::LINESTYLE,
@@ -567,7 +567,7 @@ SELECT make_date(year, 7, 1) ::XAXIS, s ::CATEGORY, round(v, 1) ::LINECHART, ' M
 FROM s ORDER BY year, s;
 
 SELECT 6::COL; SELECT '25vh'::HEIGHT;
-SELECT step ::XAXIS, round(bn, 1) ::WATERFALL, CASE WHEN i IN (1, 8) THEN 'total' END ::CATEGORY, ' Mrd.'::YFORMAT, 1::LOWER_GOOD,
+SELECT step ::XAXIS, 'none'::HOVER_FOCUS, round(bn, 1) ::WATERFALL, CASE WHEN i IN (1, 8) THEN 'total' END ::CATEGORY, ' Mrd.'::YFORMAT, 1::LOWER_GOOD,
        '/d/drivers?tab=Ausblick%20bis%20' || getvariable('yh') ::LINK,
        'Mittel ' || getvariable('yh') || ' (mit Versteilerung) ' || (SELECT round(max(bn) FILTER (WHERE i = 8))::INT FROM dec35 WHERE versorgung = coalesce(getvariable('g_vers'), '1 % je Jahr')) || ' Mrd. €: Alterung +' ||
          (SELECT round(sum(bn) FILTER (WHERE step IN ('Alterung', 'Versteilerung')))::INT FROM dec35 WHERE versorgung = coalesce(getvariable('g_vers'), '1 % je Jahr')) || ', mehr Versorgung +' ||

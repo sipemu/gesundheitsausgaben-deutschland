@@ -272,7 +272,7 @@ SELECT 'Gestapelt' AS fl_form ::VIEW;
 -- ein Wert in der gewählten Einheit
 
 SELECT 12::COL; SELECT 320::HEIGHT;
-SELECT h.year ::XAXIS,
+SELECT h.year ::XAXIS, 'none'::HOVER_FOCUS,
        CASE p.code WHEN 'VSIKRANKGES01' THEN 'GKV' WHEN 'VSISOZPFLEGE01' THEN 'SPV' WHEN 'KRKPRIVAT01' THEN 'PKV'
             WHEN 'VSIGESETZRENT01' THEN 'GRV und GUV' WHEN 'VSIUNFALLGES01' THEN 'GRV und GUV' ELSE p.name END ::CATEGORY,
        round(sum(h.v), 2) ::AREACHART_STACKED, getvariable('ufmt')::YFORMAT, 'none'::POINTS,
@@ -287,7 +287,7 @@ GROUP BY ALL ORDER BY h.year, min(p.sort);
 
 -- service groups over time, and the share of the biggest ones
 SELECT 6::COL; SELECT 300::HEIGHT;
-SELECT h.year ::XAXIS,
+SELECT h.year ::XAXIS, 'none'::HOVER_FOCUS,
        CASE WHEN s.code IN ('GESUNDHSTAT023', 'GESUNDHSTAT001') THEN 'Transporte und Investitionen' ELSE s.name END ::CATEGORY,
        round(sum(h.v), 2) ::AREACHART_STACKED, getvariable('ufmt')::YFORMAT, 'none'::POINTS,
        'Pflege und Therapie:#127a72; Ärztliche Leistungen:#c03a62; Waren:#2ca02c; Unterkunft und Verpflegung:#c27a1a; Prävention:#17becf; Verwaltung:#5a6fc0; Transporte und Investitionen:#bcbd22'::COLORS,
@@ -300,7 +300,7 @@ WHERE h.payer = 'TOTAL' AND h.provider = 'TOTAL'
 GROUP BY ALL ORDER BY h.year, min(s.sort);
 
 SELECT 6::COL; SELECT 300::HEIGHT;
-SELECT h.year ::XAXIS,
+SELECT h.year ::XAXIS, 'none'::HOVER_FOCUS,
        CASE WHEN p.code IN ('GESUNDHSTAT026', 'GESUNDHSTAT027', 'GESUNDHSTAT028') THEN 'Arzt- und Therapiepraxen'
             WHEN p.code IN ('GESUNDHSTAT029', 'GESUNDHSTAT030') THEN 'Apotheken und Einzelhandel'
             WHEN p.code IN ('GESUNDHSTAT031', 'GESUNDHSTAT035') THEN 'Pflege'
@@ -316,14 +316,14 @@ SELECT h.year ::XAXIS,
 FROM hist h JOIN dims p ON p.dim = 'provider' AND p.code = h.provider
 WHERE h.payer = 'TOTAL' AND h.service = 'TOTAL'
   AND NOT EXISTS (SELECT 1 FROM dims c WHERE c.dim = 'provider' AND c.parent = p.code) AND p.code <> 'TOTAL'
-GROUP BY ALL ORDER BY h.year, 2;
+GROUP BY ALL ORDER BY h.year, 3;
 
 SELECT 'Linien' AS fl_form ::VIEW;
 
 -- ein Wert in der gewählten Einheit
 
 SELECT 12::COL; SELECT 320::HEIGHT;
-SELECT h.year ::XAXIS,
+SELECT h.year ::XAXIS, 'none'::HOVER_FOCUS,
        CASE p.code WHEN 'VSIKRANKGES01' THEN 'GKV' WHEN 'VSISOZPFLEGE01' THEN 'SPV' WHEN 'KRKPRIVAT01' THEN 'PKV'
             WHEN 'VSIGESETZRENT01' THEN 'GRV und GUV' WHEN 'VSIUNFALLGES01' THEN 'GRV und GUV' ELSE p.name END ::CATEGORY,
        round(sum(h.v), 2) ::LINECHART, getvariable('ufmt')::YFORMAT, 'none'::POINTS,
@@ -338,7 +338,7 @@ GROUP BY ALL ORDER BY h.year, min(p.sort);
 
 -- service groups over time, and the share of the biggest ones
 SELECT 6::COL; SELECT 300::HEIGHT;
-SELECT h.year ::XAXIS,
+SELECT h.year ::XAXIS, 'none'::HOVER_FOCUS,
        CASE WHEN s.code IN ('GESUNDHSTAT023', 'GESUNDHSTAT001') THEN 'Transporte und Investitionen' ELSE s.name END ::CATEGORY,
        round(sum(h.v), 2) ::LINECHART, getvariable('ufmt')::YFORMAT, 'none'::POINTS,
        'Pflege und Therapie:#127a72; Ärztliche Leistungen:#c03a62; Waren:#2ca02c; Unterkunft und Verpflegung:#c27a1a; Prävention:#17becf; Verwaltung:#5a6fc0; Transporte und Investitionen:#bcbd22'::COLORS,
@@ -351,7 +351,7 @@ WHERE h.payer = 'TOTAL' AND h.provider = 'TOTAL'
 GROUP BY ALL ORDER BY h.year, min(s.sort);
 
 SELECT 6::COL; SELECT 300::HEIGHT;
-SELECT h.year ::XAXIS,
+SELECT h.year ::XAXIS, 'none'::HOVER_FOCUS,
        CASE WHEN p.code IN ('GESUNDHSTAT026', 'GESUNDHSTAT027', 'GESUNDHSTAT028') THEN 'Arzt- und Therapiepraxen'
             WHEN p.code IN ('GESUNDHSTAT029', 'GESUNDHSTAT030') THEN 'Apotheken und Einzelhandel'
             WHEN p.code IN ('GESUNDHSTAT031', 'GESUNDHSTAT035') THEN 'Pflege'
@@ -367,11 +367,11 @@ SELECT h.year ::XAXIS,
 FROM hist h JOIN dims p ON p.dim = 'provider' AND p.code = h.provider
 WHERE h.payer = 'TOTAL' AND h.service = 'TOTAL'
   AND NOT EXISTS (SELECT 1 FROM dims c WHERE c.dim = 'provider' AND c.parent = p.code) AND p.code <> 'TOTAL'
-GROUP BY ALL ORDER BY h.year, 2;
+GROUP BY ALL ORDER BY h.year, 3;
 SELECT 1::ENDVIEW;
 
 SELECT 12::COL; SELECT 300::HEIGHT;
-SELECT year ::XAXIS, s ::CATEGORY, round(ix, 1) ::LINECHART, 'none'::POINTS, '{x}'::TOOLTIP_HEADER, '{series}: {y}'::TOOLTIP_FORMAT, 'bottom'::LEGEND,
+SELECT year ::XAXIS, 'none'::HOVER_FOCUS, s ::CATEGORY, round(ix, 1) ::LINECHART, 'none'::POINTS, '{x}'::TOOLTIP_HEADER, '{series}: {y}'::TOOLTIP_FORMAT, 'bottom'::LEGEND,
        'Index ' || getvariable('base_year') || ' = 100' ::YTITLE,
        'Verbraucherpreise:#7f7f7f; Gesundheit insgesamt:#222222; Krankenhäuser:#c03a62; Arztpraxen:#127a72; Apotheken:#2ca02c; Ambulante Pflege:#5fb3a9; Stationäre Pflege:#c27a1a'::COLORS,
        CASE WHEN s IN ('Verbraucherpreise', 'Gesundheit insgesamt') THEN 'dashed' ELSE 'solid' END ::LINESTYLE,

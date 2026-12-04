@@ -208,7 +208,7 @@ ORDER BY p.mio DESC;
 
 -- the chosen area, quarter by quarter
 SELECT 6::COL; SELECT 320::HEIGHT;
-SELECT strftime(period_end, '%Y') || ' ' || quarter(period_end) || '. Q.' ::XAXIS, round(sq / 1000, 2) ::BARCHART, ' Mrd.'::YFORMAT,
+SELECT strftime(period_end, '%Y') || ' ' || quarter(period_end) || '. Q.' ::XAXIS, 'none'::HOVER_FOCUS, round(sq / 1000, 2) ::BARCHART, ' Mrd.'::YFORMAT,
        CASE year(period_end) WHEN getvariable('cur_year') THEN 'Laufendes Jahr' WHEN getvariable('cur_year') - 1 THEN 'Vorjahr' ELSE 'Früher' END ::CATEGORY,
        'Laufendes Jahr:#127a72; Vorjahr:#5fb3a9; Früher:#cfe6e2'::COLORS, 'none'::LEGEND,
        getvariable('area') || ': ' || (SELECT replace(round(sq / 1000, 1)::VARCHAR, '.', ',') FROM qd WHERE statistic = 'KV45' AND area = getvariable('area') AND period_end = getvariable('last_end')) || ' Mrd. € im letzten Quartal' || getvariable('in_p') ::TITLE,
@@ -254,7 +254,7 @@ SELECT 1::ENDGROUP;
 
 -- where the Fonds' money comes from
 SELECT 6::COL; SELECT 330::HEIGHT;
-SELECT period ::XAXIS, item ::CATEGORY, round(v / 1000, 1) ::BARCHART_STACKED, ' Mrd.'::YFORMAT,
+SELECT period ::XAXIS, 'none'::HOVER_FOCUS, item ::CATEGORY, round(v / 1000, 1) ::BARCHART_STACKED, ' Mrd.'::YFORMAT,
        'Beiträge (allgemeiner Satz):#127a72; Zusatzbeiträge:#5fb3a9; Bundeszuschüsse:#2ca02c'::COLORS, 'bottom'::LEGEND,
        round(chg, 1) AS "Veränderung" ::TOOLTIP, '{series}: {y} Mrd. € ({Veränderung}' || getvariable('chg_word') || ')' ::TOOLTIP_FORMAT,
        (SELECT 'Bundeszuschüsse ' || CASE WHEN chg < 0 THEN '−' ELSE '+' END || abs(round(chg))::INT || ' %' || CASE WHEN getvariable('preis_real') THEN ' real' ELSE '' END || ' (' || period || ')'
@@ -274,7 +274,7 @@ WITH r AS (
 cls AS (SELECT lo / 2 AS lo FROM range(2, 9) t(lo)),   -- 1,0 … 4,0 (classes up to 4,5 %)
 yrs AS (SELECT * FROM (VALUES ('2025'), ('2026')) t(yr)),
 n AS (SELECT least(greatest(floor(rate_pct * 2) / 2, 1.0), 4.0) AS lo, yr, count(*) AS n FROM r GROUP BY ALL)
-SELECT replace(printf('%.1f', c.lo), '.', ',') || '–' || replace(printf('%.1f', c.lo + 0.5), '.', ',') || ' %' ::XAXIS,
+SELECT replace(printf('%.1f', c.lo), '.', ',') || '–' || replace(printf('%.1f', c.lo + 0.5), '.', ',') || ' %' ::XAXIS, 'none'::HOVER_FOCUS,
        y.yr ::CATEGORY, coalesce(n.n, 0) ::BARCHART, '2025:#9ca3af; 2026:#127a72'::COLORS, 'top'::LEGEND,
        'Zusatzbeitrag der Kasse (amtlicher Durchschnitt 2026: 2,9 %)'::XTITLE, 'Kassen'::YTITLE,
        '{series}: {y} Kassen'::TOOLTIP_FORMAT,
@@ -288,7 +288,7 @@ ORDER BY c.lo, y.yr;
 
 -- balance per Kassenart
 SELECT 6::COL; SELECT 300::HEIGHT;
-SELECT fund ::XAXIS, round(v, 0) ::BARCHART, ' Mio.'::YFORMAT, 0::REFLINE, 1::FLIP,
+SELECT fund ::XAXIS, 'none'::HOVER_FOCUS, round(v, 0) ::BARCHART, ' Mio.'::YFORMAT, 0::REFLINE, 1::FLIP,
        round(1e6 * v / insured, 0) AS "Je Versicherten" ::TOOLTIP, '{y} Mio. € ({Je Versicherten} € je Versicherten)'::TOOLTIP_FORMAT,
        'Finanzergebnis nach Kassenart, ' || getvariable('last_period') || getvariable('in_p') ::TITLE,
        'Einnahmen minus Ausgaben in Mio. € je Kassenart (AOK, Ersatzkassen wie TK, Barmer und DAK, Betriebs- und Innungskrankenkassen, Knappschaft, landwirtschaftliche Krankenkasse). Quelle: BMG, KV45.' || getvariable('rinfo') ::INFO
@@ -298,7 +298,7 @@ ORDER BY balance_mio DESC;
 
 -- the forecast: 2025 actual, 2026 and 2027
 SELECT 6::COL; SELECT 300::HEIGHT;
-SELECT year::VARCHAR || CASE WHEN getvariable('preis_real') AND proj THEN '*' ELSE '' END ::XAXIS,
+SELECT year::VARCHAR || CASE WHEN getvariable('preis_real') AND proj THEN '*' ELSE '' END ::XAXIS, 'none'::HOVER_FOCUS,
        CASE item WHEN 'GKV-Ausgaben insgesamt' THEN 'GKV-Ausgaben' ELSE item END ::CATEGORY, round(v / 1000, 1) ::BARCHART, ' Mrd.'::YFORMAT, 'top'::LEGEND,
        'GKV-Ausgaben:#c03a62; Zuweisungen an die Krankenkassen:#127a72'::COLORS,
        'Ausgaben über den Zuweisungen: ' || (getvariable('cur_year') + 1) || ' tragen die Zusatzbeiträge eine Lücke von ' || (SELECT replace(round(-v / 1000, 1)::VARCHAR, '.', ',') FROM fcd WHERE item = 'Deckungslücke (Zusatzbeiträge)' AND year = getvariable('cur_year') + 1) || ' Mrd. €' ||
@@ -333,7 +333,7 @@ FROM kf k JOIN dyear d ON d.year = year(k.day) WHERE k.key = 'spv_defizit_progno
 SELECT 1::ENDGROUP;
 
 SELECT 8::COL; SELECT 420::HEIGHT;
-SELECT year::VARCHAR ::XAXIS,
+SELECT year::VARCHAR ::XAXIS, 'none'::HOVER_FOCUS,
        CASE item WHEN 'Pflegegeld' THEN 'Pflegegeld' WHEN 'Vollstationäre Pflege' THEN 'Vollstationäre Pflege'
                  WHEN 'Begrenzung Eigenanteil' THEN 'Begrenzung Eigenanteil' WHEN 'Pflegesachleistung' THEN 'Pflegesachleistung'
                  WHEN 'Rentenbeiträge Pflegepersonen' THEN 'Rentenbeiträge Pflegepersonen'
@@ -346,10 +346,10 @@ SELECT year::VARCHAR ::XAXIS,
        'Leistungsausgaben der sozialen Pflegeversicherung je Jahr (Mrd. €). Die Begrenzung der Eigenanteile im Pflegeheim (§ 43c SGB XI) gilt seit 2022. Entlastung und Kurzzeitpflege: Verhinderungspflege, Entlastungsleistungen, Tages- und Nachtpflege, Kurzzeitpflege. Quelle: BMG, Finanzentwicklung der sozialen Pflegeversicherung.' || getvariable('rinfo') ::INFO
 FROM spvd
 WHERE is_part AND section = 'Ausgaben' AND year >= 2015
-GROUP BY ALL ORDER BY 1, 2;
+GROUP BY ALL ORDER BY 1, 3;
 
 SELECT 4::COL; SELECT 420::HEIGHT;
-SELECT make_date(year, 7, 1) ::XAXIS, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER, CASE item WHEN 'Einnahmen insgesamt' THEN 'Einnahmen' ELSE 'Ausgaben' END ::CATEGORY, round(v, 2) ::LINECHART, ' Mrd.'::YFORMAT, 'none'::POINTS, 'top'::LEGEND,
+SELECT make_date(year, 7, 1) ::XAXIS, 'none'::HOVER_FOCUS, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER, CASE item WHEN 'Einnahmen insgesamt' THEN 'Einnahmen' ELSE 'Ausgaben' END ::CATEGORY, round(v, 2) ::LINECHART, ' Mrd.'::YFORMAT, 'none'::POINTS, 'top'::LEGEND,
        'Einnahmen:#2ca02c; Ausgaben:#c03a62'::COLORS,
        'Einnahmen und Ausgaben' || getvariable('in_p') || ': ein Defizit in ' || (SELECT count(*) FROM spv WHERE item = 'Defizit' AND year >= 2015 AND bn > 0) || ' der ' || (getvariable('spv_last') - 2014) || ' Jahre seit 2015' ::TITLE,
        'Einnahmen (Beiträge) und Ausgaben der sozialen Pflegeversicherung je Jahr (Mrd. €). Der Beitragssatz stieg 2025 auf 3,6 %.' || getvariable('rinfo') ::INFO
@@ -363,7 +363,7 @@ SELECT 'Private Versicherung (PKV)'::TAB;
 -- by area up to the last year with a breakdown, the rest of the total as „Übrige Leistungen“;
 -- later years only as the provisional total, so the bars end where the title's year is
 SELECT 6::COL; SELECT 360::HEIGHT;
-SELECT year::VARCHAR ::XAXIS, s ::CATEGORY, round(x / 1000, 2) ::BARCHART_STACKED, ' Mrd.'::YFORMAT, 'top'::LEGEND,
+SELECT year::VARCHAR ::XAXIS, 'none'::HOVER_FOCUS, s ::CATEGORY, round(x / 1000, 2) ::BARCHART_STACKED, ' Mrd.'::YFORMAT, 'top'::LEGEND,
        'Ambulant:#127a72; Stationär:#c03a62; Zahnbereich:#5a6fc0; Pflegeversicherung:#5fb3a9; Übrige Leistungen:#bcbd22; Summe (vorläufig):#9ca3af'::COLORS,
        'Die privaten Versicherer zahlten ' || (SELECT replace(round(v / 1000, 1)::VARCHAR, '.', ',') FROM pkvd WHERE series = 'Insgesamt' AND year = getvariable('pkv_last')) || ' Mrd. € im Jahr ' || getvariable('pkv_last') ||
          CASE WHEN (SELECT bool_or(provisional) FROM pkv WHERE series = 'Insgesamt' AND year = getvariable('pkv_last')) THEN ' (vorläufig)' ELSE '' END ||
@@ -383,7 +383,7 @@ FROM (SELECT year, series AS s, v AS x FROM pkvd
 ORDER BY year, CASE s WHEN 'Ambulant' THEN 1 WHEN 'Stationär' THEN 2 WHEN 'Zahnbereich' THEN 3 WHEN 'Pflegeversicherung' THEN 4 WHEN 'Übrige Leistungen' THEN 5 ELSE 6 END;
 
 SELECT 6::COL; SELECT 360::HEIGHT;
-SELECT series ::XAXIS, round(v / 1000, 2) ::BARCHART, ' Mrd.'::YFORMAT, 1::FLIP,
+SELECT series ::XAXIS, 'none'::HOVER_FOCUS, round(v / 1000, 2) ::BARCHART, ' Mrd.'::YFORMAT, 1::FLIP,
        round(100 * (v / lag(v) OVER (PARTITION BY series ORDER BY year) - 1), 1) AS "Veränderung" ::TOOLTIP,
        '{y} Mrd. € ({Veränderung}' || getvariable('chg_word') || ')' ::TOOLTIP_FORMAT,
        'Wofür die PKV zahlt, ' || getvariable('pkv_detail') || ': Arztbehandlung vorn, Chefarzt und Wahlleistung Unterkunft ' || (SELECT replace(round(sum(v) / 1000, 1)::VARCHAR, '.', ',') FROM pkvd WHERE year = getvariable('pkv_detail') AND series IN ('Chefarztbehandlung', 'Wahlleistung Unterkunft')) || ' Mrd. €' || getvariable('in_p') ::TITLE,
@@ -431,7 +431,7 @@ SELECT 1::ENDGROUP;
 
 -- Honorar je Quartal: Hausärzte und Fachärzte
 SELECT 6::COL; SELECT 330::HEIGHT;
-SELECT quarter_end ::XAXIS, '%Y'::XFORMAT, q || '. Quartal ' || year AS "Quartal" ::TOOLTIP, '{series}, {Quartal}: {y} Mrd. €'::TOOLTIP_FORMAT,
+SELECT quarter_end ::XAXIS, 'none'::HOVER_FOCUS, '%Y'::XFORMAT, q || '. Quartal ' || year AS "Quartal" ::TOOLTIP, '{series}, {Quartal}: {y} Mrd. €'::TOOLTIP_FORMAT,
        CASE gruppe WHEN 'hausaerzte' THEN 'Hausärzte' ELSE 'Fachärzte' END ::CATEGORY, round(v / 1e9, 2) ::LINECHART, ' Mrd.'::YFORMAT, 'none'::POINTS, 'top'::LEGEND,
        'Hausärzte:#127a72; Fachärzte:#c03a62'::COLORS,
        (SELECT 'Honorar ' || getvariable('ha_y0') || '–' || getvariable('ha_full') || CASE WHEN getvariable('preis_real') THEN ' (real)' ELSE '' END || ': Hausärzte ' ||
@@ -450,7 +450,7 @@ WITH g AS (
   SELECT getvariable('ha_part'), getvariable('ha_y'), a.gruppe, 100 * (a.v / b.v - 1)
   FROM hac a JOIN hac b ON b.gruppe = a.gruppe AND b.n = a.n AND b.year = a.year - 1
   WHERE a.year = getvariable('ha_y') AND a.n = getvariable('ha_n') AND getvariable('ha_n') < 4 AND a.gruppe IN ('hausaerzte', 'fachaerzte'))
-SELECT x ::XAXIS, CASE gruppe WHEN 'hausaerzte' THEN 'Hausärzte' ELSE 'Fachärzte' END ::CATEGORY, round(chg, 1) ::BARCHART, 'percent'::YFORMAT, 'top'::LEGEND,
+SELECT x ::XAXIS, 'none'::HOVER_FOCUS, CASE gruppe WHEN 'hausaerzte' THEN 'Hausärzte' ELSE 'Fachärzte' END ::CATEGORY, round(chg, 1) ::BARCHART, 'percent'::YFORMAT, 'top'::LEGEND,
        'Hausärzte:#127a72; Fachärzte:#c03a62'::COLORS, 0::REFLINE, '{series}: {y}' || getvariable('chg_word') ::TOOLTIP_FORMAT,
        (SELECT getvariable('ha_part') || ': Honorar der Hausärzte ' || CASE WHEN a.v < b.v THEN '−' ELSE '+' END || replace(round(abs(100 * (a.v / b.v - 1)), 1)::VARCHAR, '.', ',') || ' %' ||
                CASE WHEN getvariable('preis_real') THEN ' (real)' ELSE '' END || ' gegenüber dem Vorjahreszeitraum'
@@ -468,7 +468,7 @@ i AS (
   UNION ALL SELECT h.year, 'Honorar je Fall', 100 * h.jf / b.jf, replace(round(h.jf, 2)::VARCHAR, '.', ',') || ' €' FROM hay h, b WHERE h.gruppe = 'hausaerzte'
   UNION ALL SELECT h.year, 'Fälle je Arzt', 100 * h.fpa / b.fpa, round(h.fpa)::INT::VARCHAR FROM hay h, b WHERE h.gruppe = 'hausaerzte'
   UNION ALL SELECT h.year, 'Ärzte', 100 * h.aerzte / b.aerzte, replace(format('{:,}', round(h.aerzte)::INT), ',', '.') FROM hay h, b WHERE h.gruppe = 'hausaerzte')
-SELECT make_date(year, 7, 1) ::XAXIS, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER, s ::CATEGORY, round(ix, 1) ::LINECHART, 'top'::LEGEND, 'none'::POINTS, 100::REFLINE,
+SELECT make_date(year, 7, 1) ::XAXIS, 'none'::HOVER_FOCUS, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER, s ::CATEGORY, round(ix, 1) ::LINECHART, 'top'::LEGEND, 'none'::POINTS, 100::REFLINE,
        'Honorar je Arzt:#127a72; Honorar je Fall:#5fb3a9; Fälle je Arzt:#c27a1a; Ärzte:#5a6fc0'::COLORS,
        w AS "Wert" ::TOOLTIP, '{series}: {y} ({Wert})'::TOOLTIP_FORMAT,
        (SELECT 'Je Hausarzt ' || replace(format('{:,}', round(ja)::INT), ',', '.') || ' € im Jahr ' || year || getvariable('in_p') || ', je Fall ' || replace(round(jf, 2)::VARCHAR, '.', ',') || ' €; ' ||
@@ -479,7 +479,7 @@ FROM i ORDER BY year, s;
 
 -- Auszahlungsquote: how much of the requested services was paid
 SELECT 6::COL; SELECT 330::HEIGHT;
-SELECT quarter_end ::XAXIS, '%Y'::XFORMAT, q || '. Quartal ' || year AS "Quartal" ::TOOLTIP, '{series}, {Quartal}: {y} %'::TOOLTIP_FORMAT,
+SELECT quarter_end ::XAXIS, 'none'::HOVER_FOCUS, '%Y'::XFORMAT, q || '. Quartal ' || year AS "Quartal" ::TOOLTIP, '{series}, {Quartal}: {y} %'::TOOLTIP_FORMAT,
        CASE gruppe WHEN 'hausaerzte' THEN 'Hausärzte' ELSE 'Fachärzte' END ::CATEGORY, round(auszahlungsquote_pct, 1) ::LINECHART, 'percent'::YFORMAT, 'none'::POINTS, 'top'::LEGEND,
        'Hausärzte:#127a72; Fachärzte:#c03a62'::COLORS,
        (SELECT 'Auszahlungsquote ' || getvariable('ha_full') || ': Hausärzte ' || replace(round(max(aq) FILTER (WHERE gruppe = 'hausaerzte'), 1)::VARCHAR, '.', ',') || ' %, Fachärzte ' ||
@@ -490,7 +490,7 @@ ORDER BY quarter_end, gruppe DESC;
 
 -- Kostenstruktur: where the money of a practice goes
 SELECT 7::COL; SELECT 340::HEIGHT;
-SELECT CASE fach WHEN 'allgemeinmedizin' THEN 'Allgemeinmedizin ' || year ELSE 'Alle Arztpraxen ' || year END ::XAXIS,
+SELECT CASE fach WHEN 'allgemeinmedizin' THEN 'Allgemeinmedizin ' || year ELSE 'Alle Arztpraxen ' || year END ::XAXIS, 'none'::HOVER_FOCUS,
        item_de ::CATEGORY, round(v, 1) ::BARCHART_STACKED, ' Tsd.'::YFORMAT, 1::FLIP, 'bottom'::LEGEND,
        'Personal:#c03a62; Miete und Leasing:#c27a1a; Material und Fremdlabor:#5a6fc0; Abschreibungen:#8c564b; Übrige Aufwendungen:#bcbd22; Reinertrag:#127a72'::COLORS,
        replace(round(pct, 1)::VARCHAR, '.', ',') AS "Anteil" ::TOOLTIP, '{series}: {y} Tsd. € ({Anteil} % der Einnahmen)'::TOOLTIP_FORMAT,
@@ -509,7 +509,7 @@ ORDER BY CASE fach WHEN 'allgemeinmedizin' THEN year ELSE 9999 END,
 
 -- Einnahmen nach Herkunft, und Einnahmen, Aufwendungen, Reinertrag über die Jahre
 SELECT 5::COL; SELECT 340::HEIGHT;
-SELECT make_date(year, 7, 1) ::XAXIS, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER, item_de ::CATEGORY, round(v, 1) ::LINECHART, ' Tsd.'::YFORMAT, 'top'::LEGEND,
+SELECT make_date(year, 7, 1) ::XAXIS, 'none'::HOVER_FOCUS, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER, item_de ::CATEGORY, round(v, 1) ::LINECHART, ' Tsd.'::YFORMAT, 'top'::LEGEND,
        'Einnahmen:#5a6fc0; Aufwendungen:#c03a62; Reinertrag:#127a72'::COLORS,
        (SELECT 'Allgemeinmedizin ' || y0 || '–' || y1 || CASE WHEN getvariable('preis_real') THEN ' (real)' ELSE '' END || ': Aufwendungen je Praxis ' ||
                CASE WHEN a < 0 THEN '−' ELSE '+' END || round(abs(a))::INT || ' %, Reinertrag ' || CASE WHEN r < 0 THEN '−' ELSE '+' END || round(abs(r))::INT || ' %'
@@ -533,7 +533,7 @@ s AS (
   SELECT h.year, 'nach Teilnahmeumfang (4. Q.)', 100000 * h.aerzte_tu / p.population FROM ha_h h JOIN p USING (year) WHERE h.gruppe = 'hausaerzte' AND h.q = 4
   UNION ALL
   SELECT year, 'Kinder- und Jugendärzte (Köpfe)', value FROM haa WHERE gruppe = 'kinder' AND measure = 'je_100000')
-SELECT make_date(year, 12, 31) ::XAXIS, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER, s ::CATEGORY, round(x, 1) ::LINECHART, 'top'::LEGEND,
+SELECT make_date(year, 12, 31) ::XAXIS, 'none'::HOVER_FOCUS, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER, s ::CATEGORY, round(x, 1) ::LINECHART, 'top'::LEGEND,
        'Hausärzte (Köpfe am 31.12.):#127a72; nach Teilnahmeumfang (4. Q.):#5fb3a9; Kinder- und Jugendärzte (Köpfe):#c27a1a'::COLORS,
        (SELECT replace(round(max(value) FILTER (WHERE year = getvariable('ha_bar')), 1)::VARCHAR, '.', ',') || ' Hausärzte je 100 000 Einwohner am 31.12.' || getvariable('ha_bar') || ' (' || getvariable('ha_bar0') || ': ' ||
                replace(round(max(value) FILTER (WHERE year = getvariable('ha_bar0')), 1)::VARCHAR, '.', ',') || ')' FROM haa WHERE gruppe = 'hausaerzte' AND measure = 'je_100000') ::TITLE,
@@ -567,7 +567,7 @@ WITH t AS (SELECT year,
                   sum(value) FILTER (WHERE tabelle = '8') AS t8,
                   sum(value) FILTER (WHERE tabelle = '8' AND measure NOT IN ('zulassung_voll', 'angestellt_ueber30h')) AS tz
            FROM haa WHERE gruppe = 'hausaerzte' GROUP BY year)
-SELECT year::VARCHAR ::XAXIS, st ::CATEGORY, sum(value) ::BARCHART_STACKED, 'bottom'::LEGEND,
+SELECT year::VARCHAR ::XAXIS, 'none'::HOVER_FOCUS, st ::CATEGORY, sum(value) ::BARCHART_STACKED, 'bottom'::LEGEND,
        'Zugelassen:#127a72; Angestellt in einer Praxis:#5fb3a9; Angestellt in MVZ und Einrichtungen:#c27a1a'::COLORS,
        (SELECT replace(round(100 * ang / n, 1)::VARCHAR, '.', ',') || ' % der Hausärzte sind angestellt (' || getvariable('ha_bar0') || ': ' ||
                (SELECT replace(round(100 * ang / n, 1)::VARCHAR, '.', ',') FROM t WHERE year = getvariable('ha_bar0')) || ' %), ' ||
@@ -584,7 +584,7 @@ ORDER BY year, o;
 
 -- hausarztzentrierte Versorgung (§ 73b SGB V), paid by the Krankenkassen outside the KV
 SELECT 6::COL; SELECT 330::HEIGHT;
-SELECT year::VARCHAR ::XAXIS, round(v / 1000, 2) ::BARCHART, ' Mrd.'::YFORMAT,
+SELECT year::VARCHAR ::XAXIS, 'none'::HOVER_FOCUS, round(v / 1000, 2) ::BARCHART, ' Mrd.'::YFORMAT,
        replace(round(hzv_eur_je_vers, 2)::VARCHAR, '.', ',') AS "Je Versicherten" ::TOOLTIP, replace(round(100 * hzv_mio / aerzte_mio, 1)::VARCHAR, '.', ',') AS "Anteil" ::TOOLTIP,
        '{y} Mrd. € ({Je Versicherten} € je Versicherten' || getvariable('nom') || ', {Anteil} % der ärztlichen Behandlung)'::TOOLTIP_FORMAT,
        (SELECT 'Hausarztzentrierte Versorgung: ' || replace(round(v / 1000, 1)::VARCHAR, '.', ',') || ' Mrd. € im Jahr ' || year || getvariable('in_p') || ', ' ||
@@ -630,7 +630,7 @@ SELECT ags ::REGION, 'de-districts'::BOUNDARIES, round(ueber65_pct, 1) AS "Haus�
 FROM hkr ORDER BY ueber65_pct DESC;
 
 SELECT 6::COL; SELECT 480::HEIGHT;
-SELECT land ::XAXIS, round(je_100k, 1) ::BARCHART, 1::FLIP,
+SELECT land ::XAXIS, 'none'::HOVER_FOCUS, round(je_100k, 1) ::BARCHART, 1::FLIP,
        replace(format('{:,}', round(frei)::INT), ',', '.') AS "Zulassungen" ::TOOLTIP, round(pb_u100)::INT || ' von ' || round(pb)::INT AS "Bereiche unter 100 %" ::TOOLTIP,
        '{y} je 100.000 Einwohner ({Zulassungen} freie Zulassungen; Planungsbereiche unter 100 %: {Bereiche unter 100 %})'::TOOLTIP_FORMAT,
        'Freie Hausarztzulassungen je 100.000 Einwohner, Ende ' || getvariable('ha_kr_y') || ': ' || (SELECT arg_max(land, je_100k) FROM hreg) || ' ' || (SELECT replace(round(max(je_100k), 1)::VARCHAR, '.', ',') FROM hreg) || ', ' ||
@@ -654,7 +654,7 @@ SELECT 'Bundeshaushalt'::TAB;
 
 
 SELECT 7::COL; SELECT 380::HEIGHT;
-SELECT year || ' ' || status || CASE WHEN getvariable('preis_real') AND proj THEN '*' ELSE '' END ::XAXIS,
+SELECT year || ' ' || status || CASE WHEN getvariable('preis_real') AND proj THEN '*' ELSE '' END ::XAXIS, 'none'::HOVER_FOCUS,
        CASE kind WHEN 'Bundeszuschuss Gesundheitsfonds' THEN 'Bundeszuschuss' WHEN 'Sonstige Zuweisungen und Zuschüsse' THEN 'Zuweisungen'
                  WHEN 'Sächliche Verwaltungsausgaben' THEN 'Sachausgaben' ELSE kind END ::CATEGORY, round(sum(v) / 1000, 2) ::BARCHART_STACKED, ' Mrd.'::YFORMAT, 'bottom'::LEGEND,
        'Bundeszuschuss:#127a72; Darlehen:#c27a1a; Investitionen:#c03a62; Zuweisungen:#2ca02c; Sachausgaben:#5a6fc0; Personal:#8c564b; Sonstige:#bcbd22'::COLORS,
@@ -666,7 +666,7 @@ SELECT year || ' ' || status || CASE WHEN getvariable('preis_real') AND proj THE
          (SELECT replace(round(sum(v) / 1000, 1)::VARCHAR, '.', ',') FROM bundd WHERE year = getvariable('cur_year') AND status = 'Soll' AND kapitel <> '6093') || ' Mrd. € im Jahr ' || getvariable('cur_year') ||
          '. Soll = beschlossener Haushalt, Ist = tatsächliche Ausgaben, Entwurf = Regierungsentwurf für 2027. Quelle: Bundesministerium der Finanzen, bundeshaushalt.de.' || getvariable('rinfo') || getvariable('pinfo') ::INFO
 FROM bundd
-GROUP BY year, status, kind, proj ORDER BY year, CASE status WHEN 'Soll' THEN 1 WHEN 'Ist' THEN 2 ELSE 3 END, 2;
+GROUP BY year, status, kind, proj ORDER BY year, CASE status WHEN 'Soll' THEN 1 WHEN 'Ist' THEN 2 ELSE 3 END, 3;
 
 SELECT 5::COL; SELECT 380::HEIGHT;
 SELECT 'none'::TOOLBAR;

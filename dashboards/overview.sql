@@ -97,7 +97,7 @@ WITH g AS (
   SELECT area, period, coalesce(chg_pct, chg_vol_pct) AS chg, chg_pct IS NULL AS vol, mio, sort
   FROM q WHERE statistic = 'KV45' AND kind IN ('benefit', 'admin')
     AND period IN (getvariable('prev_period'), getvariable('last_period')))
-SELECT area ::XAXIS, period ::CATEGORY, round(chg, 1) ::BARCHART, 1::FLIP, 'percent'::YFORMAT,
+SELECT area ::XAXIS, 'none'::HOVER_FOCUS, period ::CATEGORY, round(chg, 1) ::BARCHART, 1::FLIP, 'percent'::YFORMAT,
        getvariable('prev_period') || ':#9ca3af; ' || getvariable('last_period') || ':#127a72' ::COLORS,
        round(mio / 1000, 1) AS "Mrd. €" ::TOOLTIP, CASE WHEN vol THEN 'Volumen' ELSE 'je Versicherten' END AS "Maß" ::TOOLTIP,
        '{series}: {y} % {Maß} ({Mrd. €} Mrd. €)'::TOOLTIP_FORMAT,
@@ -127,7 +127,7 @@ steps AS (
   SELECT 50, 'Sonstige', (SELECT mio - prev_mio FROM t) / 1000 - (SELECT sum(d) FROM a WHERE abs(d) >= 1000) / 1000, NULL
   UNION ALL
   SELECT 99, 'Anstieg', (SELECT mio - prev_mio FROM t) / 1000, 'total')
-SELECT step ::XAXIS, round(v, 1) ::WATERFALL, kind ::CATEGORY, ' Mrd.'::YFORMAT, 1::LOWER_GOOD,
+SELECT step ::XAXIS, 'none'::HOVER_FOCUS, round(v, 1) ::WATERFALL, kind ::CATEGORY, ' Mrd.'::YFORMAT, 1::LOWER_GOOD,
        '+' || replace(round((SELECT mio - prev_mio FROM t) / 1000, 1)::VARCHAR, '.', ',') || ' Mrd. € mehr GKV-Ausgaben ' || getvariable('prev_year') || ': davon ' ||
          round(100 * (SELECT d FROM a WHERE area = 'Krankenhausbehandlung') / (SELECT mio - prev_mio FROM t))::INT || ' % Krankenhäuser' ::TITLE,
        'Wie viel jeder Leistungsbereich von ' || (getvariable('prev_year') - 1) || ' bis ' || getvariable('prev_year') || ' zu den GKV-Ausgaben beitrug (Mrd. €), in der Summe der gesamte Anstieg. Bereiche, die um weniger als 1 Mrd. € wuchsen, stehen unter Sonstige. Vorläufige KV45-Ergebnisse für das Gesamtjahr (das endgültige KJ1 weicht um 0,2 Mrd. € ab). Quelle: BMG.'::INFO
@@ -150,7 +150,7 @@ other AS (
   FROM q b JOIN q s ON s.period_end = b.period_end AND s.statistic = 'KV45' AND s.kind = 'benefit'
   WHERE b.statistic = 'KV45' AND b.area = 'Leistungsausgaben insgesamt'
   GROUP BY b.period_end, b.quarters, b.single_q_mio)
-SELECT strftime(period_end, '%Y') || ' Q' || quarter(period_end) ::XAXIS, grp ::CATEGORY, round(sum(mio) / 1000, 1) ::BARCHART_STACKED,
+SELECT strftime(period_end, '%Y') || ' Q' || quarter(period_end) ::XAXIS, 'none'::HOVER_FOCUS, grp ::CATEGORY, round(sum(mio) / 1000, 1) ::BARCHART_STACKED,
        ' Mrd.'::YFORMAT, 'Mrd. € je Quartal'::YTITLE,
        'Krankenhausbehandlung:#c03a62; Arzneimittel:#2ca02c; Ärzte (ambulant):#127a72; Krankengeld:#c27a1a; Zahnärzte und Zahnersatz:#5a6fc0; Sonstige Leistungen:#bcbd22; Verwaltung:#7f7f7f'::COLORS,
        'bottom'::LEGEND,
@@ -158,7 +158,7 @@ SELECT strftime(period_end, '%Y') || ' Q' || quarter(period_end) ::XAXIS, grp ::
          ' Mrd. € im jüngsten Quartal' ::TITLE,
        'Ausgaben aller Krankenkassen in jedem einzelnen Quartal, berechnet aus den kumulierten KV45-Veröffentlichungen (Quartal = kumuliertes Ergebnis minus das vorherige; beide sind vorläufig und werden später revidiert). Das vierte Quartal ist jedes Jahr das höchste. Quelle: BMG, KV45.'::INFO
 FROM (FROM sq UNION ALL FROM other)
-GROUP BY ALL ORDER BY 1, 2;
+GROUP BY ALL ORDER BY 1, 3;
 
 -- All health spending since 1992 and the 2025 projection
 SELECT 6::COL; SELECT 300::HEIGHT;
@@ -168,7 +168,7 @@ WITH s AS (
   UNION ALL
   SELECT e.year, e.value / 1000, 100 * e.value / 1000 / m.gdp_bn, 1e6 * e.value / m.population, 'Prognose'
   FROM est e JOIN macro m USING (year) WHERE e.key = 'health_spending_total')
-SELECT make_date(year, 7, 1) ::XAXIS, round(bn, 1) ::BARCHART, CASE kind WHEN 'Prognose' THEN 'Ausgaben (Prognose)' ELSE 'Ausgaben' END ::CATEGORY, ' Mrd. €'::YFORMAT, '%Y'::XFORMAT,
+SELECT make_date(year, 7, 1) ::XAXIS, 'none'::HOVER_FOCUS, round(bn, 1) ::BARCHART, CASE kind WHEN 'Prognose' THEN 'Ausgaben (Prognose)' ELSE 'Ausgaben' END ::CATEGORY, ' Mrd. €'::YFORMAT, '%Y'::XFORMAT,
        'Ausgaben:#127a72; Ausgaben (Prognose):#9fd6cf'::COLORS, 'none'::LEGEND,
        round(pct_gdp, 1) AS "% des BIP" ::LINECHART, '% des BIP'::Y2, 'percent'::Y2FORMAT, 'Mrd. €'::YTITLE,
        year::VARCHAR || CASE WHEN kind = 'Prognose' THEN ' (Prognose)' ELSE '' END AS "Jahr" ::TOOLTIP,
@@ -183,7 +183,7 @@ FROM s ORDER BY year;
 
 -- Kassen vs Fonds: who carries the deficit
 SELECT 6::COL; SELECT 300::HEIGHT;
-SELECT period ::XAXIS, fund ::CATEGORY, round(balance_mio / 1000, 2) ::BARCHART, ' Mrd.'::YFORMAT, 0::REFLINE,
+SELECT period ::XAXIS, 'none'::HOVER_FOCUS, fund ::CATEGORY, round(balance_mio / 1000, 2) ::BARCHART, ' Mrd.'::YFORMAT, 0::REFLINE,
        'Alle Krankenkassen:#127a72; Gesundheitsfonds:#c27a1a'::COLORS, 'top'::LEGEND,
        balance_source AS "Quelle" ::TOOLTIP, '{series}: {y} Mrd. € (Quelle: {Quelle})'::TOOLTIP_FORMAT,
        'Die Krankenkassen bauen Rücklagen auf (+' || (SELECT replace(round(balance_mio / 1000, 1)::VARCHAR, '.', ',') FROM fin WHERE kassenart = 'BUND' AND period = getvariable('last_period')) ||

@@ -31,7 +31,7 @@ a AS (
   SELECT s.bn AS bn1, p.bn AS bn0 FROM read_parquet(getvariable('root') || '/sim_paths_steep.parquet') s
   JOIN read_parquet(getvariable('root') || '/sim_paths.parquet') p USING (variant, inflation, year)
   WHERE s.variant = getvariable('var') AND s.inflation = getvariable('infl') AND s.year = getvariable('yh'))
-SELECT make_date(year, 7, 1) ::XAXIS, 'Mehrausgaben (Median)' ::CATEGORY, round(d_bn, 2) ::LINECHART, ' Mrd.'::YFORMAT, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER,
+SELECT make_date(year, 7, 1) ::XAXIS, 'none'::HOVER_FOCUS, 'Mehrausgaben (Median)' ::CATEGORY, round(d_bn, 2) ::LINECHART, ' Mrd.'::YFORMAT, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER,
        round(d_q05, 2) ::BAND_LOWER, round(d_q95, 2) ::BAND_UPPER, 'Mehrausgaben (Median):#c2410c'::COLORS, 'none'::LEGEND,
        'Mit Versteilerung ' || (SELECT round(bn1)::INT FROM a) || ' statt ' || (SELECT round(bn0)::INT FROM a) || ' Mrd. € im Jahr ' || getvariable('yh') ||
          ' · +' || (SELECT replace(round(d_bn, 1)::VARCHAR, '.', ',') || ' Mrd. € (90 %: ' || replace(round(d_q05, 1)::VARCHAR, '.', ',') || ' bis ' || replace(round(d_q95, 1)::VARCHAR, '.', ',') || ')'
@@ -44,7 +44,7 @@ SELECT 12::COL; SELECT 360::HEIGHT;
 WITH d AS (
   SELECT i, step, bn FROM read_parquet(getvariable('root') || '/sim_decomp_steep.parquet')
   WHERE variant = getvariable('var') AND inflation = getvariable('infl'))
-SELECT step ::XAXIS, round(bn, 1) ::WATERFALL, CASE WHEN i IN (1, 8) THEN 'total' END ::CATEGORY, ' Mrd.'::YFORMAT, 1::LOWER_GOOD,
+SELECT step ::XAXIS, 'none'::HOVER_FOCUS, round(bn, 1) ::WATERFALL, CASE WHEN i IN (1, 8) THEN 'total' END ::CATEGORY, ' Mrd.'::YFORMAT, 1::LOWER_GOOD,
        'Die Versteilerung legt ' || (SELECT replace(round(max(bn) FILTER (WHERE step = 'Versteilerung'), 1)::VARCHAR, '.', ',') FROM d) ||
          ' Mrd. € auf die Alterung von ' || (SELECT round(max(bn) FILTER (WHERE step = 'Alterung'))::INT FROM d) || ' Mrd. € (+' ||
          (SELECT round(100 * max(bn) FILTER (WHERE step = 'Versteilerung') / max(bn) FILTER (WHERE step = 'Alterung'))::INT FROM d) || ' %)' ::TITLE,

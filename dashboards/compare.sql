@@ -70,7 +70,7 @@ FROM lv WHERE iso <> 'DE'
 ORDER BY v DESC;
 
 SELECT 6::COL; SELECT 460::HEIGHT;
-SELECT land ::XAXIS, round(v, 1) ::BARCHART, getvariable('lfmt')::YFORMAT, 1::FLIP, getvariable('de_v') ::REFLINE, 'Deutschland'::REFLINE_LABEL,
+SELECT land ::XAXIS, 'none'::HOVER_FOCUS, round(v, 1) ::BARCHART, getvariable('lfmt')::YFORMAT, 1::FLIP, getvariable('de_v') ::REFLINE, 'Deutschland'::REFLINE_LABEL,
        CASE WHEN v >= getvariable('de_v') THEN 'Über Deutschland' ELSE 'Unter Deutschland' END ::CATEGORY,
        'Über Deutschland:#c03a62; Unter Deutschland:#127a72'::COLORS, 'none'::LEGEND,
        'Rangfolge: ' || getvariable('lm_title') || ', ' || getvariable('ly') || ' (Linie: Deutschland)' ::TITLE,
@@ -144,7 +144,7 @@ WITH x AS (
   SELECT iso3, country, usd_ppp_pc, life_exp FROM it
   WHERE year = (SELECT max(year) FROM it WHERE life_exp IS NOT NULL AND iso3 = 'DEU') AND list_contains(getvariable('oecd'), iso3)
     AND usd_ppp_pc IS NOT NULL AND life_exp IS NOT NULL)
-SELECT round(usd_ppp_pc) ::XAXIS, life_exp ::SCATTER, '$'::XFORMAT, 'Ausgaben je Einwohner, US-$ KKP'::XTITLE, 'Lebenserwartung bei Geburt (Jahre)'::YTITLE,
+SELECT round(usd_ppp_pc) ::XAXIS, 'none'::HOVER_FOCUS, life_exp ::SCATTER, '$'::XFORMAT, 'Ausgaben je Einwohner, US-$ KKP'::XTITLE, 'Lebenserwartung bei Geburt (Jahre)'::YTITLE,
        CASE WHEN iso3 = 'DEU' THEN 'Deutschland' WHEN iso3 = 'USA' THEN 'USA' ELSE 'Übrige OECD' END ::CATEGORY,
        'Deutschland:#c03a62; USA:#6b7280; Übrige OECD:#127a72'::COLORS, 'top'::LEGEND,
        country ::LABEL, 12::LABEL_TOP, usd_ppp_pc ::RANK, 6::SIZE,
@@ -162,7 +162,7 @@ FROM x ORDER BY usd_ppp_pc;
 
 -- % of GDP ranking, peers
 SELECT 5::COL; SELECT 460::HEIGHT;
-SELECT country ::XAXIS, round(pct_gdp, 1) ::BARCHART, 'percent'::YFORMAT, 1::FLIP,
+SELECT country ::XAXIS, 'none'::HOVER_FOCUS, round(pct_gdp, 1) ::BARCHART, 'percent'::YFORMAT, 1::FLIP,
        CASE WHEN iso3 = 'DEU' THEN 'Deutschland' ELSE 'Andere' END ::CATEGORY, 'Deutschland:#c03a62; Andere:#127a72'::COLORS, 'none'::LEGEND,
        coalesce(status, '') AS "Status" ::TOOLTIP, '{y} % des BIP {Status}'::TOOLTIP_FORMAT,
        'Gesundheitsausgaben in % des BIP, ' || getvariable('i_full') || ': die 15 höchsten der OECD' ::TITLE,
@@ -191,7 +191,7 @@ WITH o AS (
   SELECT geo, country, pct_che FROM read_parquet(getvariable('root') || '/intl_financing.parquet')
   WHERE scheme = 'HF3' AND year = (SELECT max(year) FROM read_parquet(getvariable('root') || '/intl_financing.parquet') WHERE geo = 'EU27' AND scheme = 'HF3')
     AND geo IN ('DE', 'EU27', 'FR', 'NL', 'AT', 'DK', 'SE', 'CH', 'IT', 'ES', 'BE', 'PL', 'CZ', 'EL', 'PT', 'IE'))
-SELECT country ::XAXIS, round(pct_che, 1) ::BARCHART, 'percent'::YFORMAT, 1::FLIP,
+SELECT country ::XAXIS, 'none'::HOVER_FOCUS, round(pct_che, 1) ::BARCHART, 'percent'::YFORMAT, 1::FLIP,
        CASE WHEN geo = 'DE' THEN 'Deutschland' WHEN geo = 'EU27' THEN 'EU' ELSE 'Andere' END ::CATEGORY,
        'Deutschland:#c03a62; EU:#111827; Andere:#9fd6cf'::COLORS, 'none'::LEGEND,
        'Selbstzahlung: ' || (SELECT round(pct_che)::INT FROM o WHERE geo = 'DE') || ' % der Gesundheitsausgaben in Deutschland, ' || (SELECT round(pct_che)::INT FROM o WHERE geo = 'EU27') || ' % in der EU' ::TITLE,

@@ -14,7 +14,7 @@ l AS (
   FROM read_parquet(getvariable('root') || '/spv_years.parquet') WHERE item_de = 'Leistungsausgaben' AND year >= 1999 AND year <= (SELECT max(year) FROM c)
   UNION ALL
   SELECT year, 'Trend 1999–2015 fortgesetzt (Median)', cf_bn, cf_q05, cf_q95 FROM c)
-SELECT make_date(year, 7, 1) ::XAXIS, s ::CATEGORY, round(v, 1) ::LINECHART, ' Mrd.'::YFORMAT, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER,
+SELECT make_date(year, 7, 1) ::XAXIS, 'none'::HOVER_FOCUS, s ::CATEGORY, round(v, 1) ::LINECHART, ' Mrd.'::YFORMAT, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER,
        round(lo, 1) ::BAND_LOWER, round(hi, 1) ::BAND_UPPER, 'top'::LEGEND,
        'Tatsächlich:#111827; Trend 1999–2015 fortgesetzt (Median):#9ca3af'::COLORS,
        CASE WHEN s = 'Tatsächlich' THEN 'solid' ELSE 'flow' END ::LINESTYLE,

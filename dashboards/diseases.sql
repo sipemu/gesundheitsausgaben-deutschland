@@ -102,7 +102,7 @@ FROM leaf ORDER BY mio DESC LIMIT 15;
 SELECT 'Alter und Geschlecht'::TAB;
 
 SELECT 5::COL; SELECT 420::HEIGHT;
-SELECT age ::XAXIS, sex ::CATEGORY, eur_per_head ::BARCHART, '€'::YFORMAT, 'Frauen:#c2410c; Männer:#127a72'::COLORS, 'top'::LEGEND,
+SELECT age ::XAXIS, 'none'::HOVER_FOCUS, sex ::CATEGORY, eur_per_head ::BARCHART, '€'::YFORMAT, 'Frauen:#c2410c; Männer:#127a72'::COLORS, 'top'::LEGEND,
        '{series}, {x}: {y} € im Jahr'::TOOLTIP_FORMAT,
        'Ab 85 kostet ein Mensch rund ' || (SELECT round(eur_per_head / 1000)::INT FROM read_parquet(getvariable('root') || '/dis_age_head.parquet') WHERE year = getvariable('yr') AND sex = 'Insgesamt' AND age_from = 85) ||
          ' Tsd. € im Jahr: ' || (SELECT round(a.eur_per_head / b.eur_per_head)::INT FROM read_parquet(getvariable('root') || '/dis_age_head.parquet') a, read_parquet(getvariable('root') || '/dis_age_head.parquet') b
@@ -168,7 +168,7 @@ WITH t AS (
   WHERE d.level = 1),
 v AS (SELECT year, short AS s, bn, rk FROM t WHERE rk <= 6),
 g AS (SELECT s, max(bn) FILTER (WHERE year = (SELECT max(year) FROM v)) / max(bn) FILTER (WHERE year = (SELECT min(year) FROM v)) AS f, min(rk) AS rk FROM v GROUP BY s)
-SELECT make_date(year, 7, 1) ::XAXIS, s ::CATEGORY, round(bn, 1) ::LINECHART, ' Mrd.'::YFORMAT, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER, 'always'::POINTS, 'end'::LEGEND,
+SELECT make_date(year, 7, 1) ::XAXIS, 'none'::HOVER_FOCUS, s ::CATEGORY, round(bn, 1) ::LINECHART, ' Mrd.'::YFORMAT, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER, 'always'::POINTS, 'end'::LEGEND,
        '{series}: {y} Mrd. €'::TOOLTIP_FORMAT,
        'Seit ' || (SELECT min(year) FROM v) || ': ' || (SELECT string_agg(s || ' +' || round(100 * (f - 1))::INT || ' %', ', ' ORDER BY rk) FROM g WHERE rk <= 3) ::TITLE,
        'Krankheitskosten der sechs teuersten ICD-10-Kapitel (Stand ' || (SELECT max(year) FROM v) || '; zusammen ' || (SELECT round(100 * sum(bn) FILTER (WHERE year = (SELECT max(year) FROM v)) / (SELECT sum(x.mio) / 1000 FROM read_parquet(getvariable('root') || '/dis_costs.parquet') x WHERE x.level = 1 AND x.year = (SELECT max(year) FROM v)))::INT FROM v) || ' % aller Krankheitskosten), Mrd. €, laufende Preise; alle Kapitel je Einwohner im Diagramm darunter. Destatis berechnet die Krankheitskosten nur für ' ||

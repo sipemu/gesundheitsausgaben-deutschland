@@ -21,7 +21,7 @@ l AS (
   SELECT year, 'Trend 1999–2015 fortgeschrieben', exp(f.a + f.b * (year - 2015)), exp(f.a + f.b * (year - 2015)), exp(f.a + f.b * (year - 2015)) FROM s, f WHERE year <= 2015
   UNION ALL
   SELECT year, 'Trend 1999–2015 fortgeschrieben', expected_q, expected_q_q05, expected_q_q95 FROM s WHERE year > 2015)
-SELECT make_date(year, 12, 31) ::XAXIS, s ::CATEGORY, round(v, 2) ::LINECHART, ' %'::YFORMAT, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER,
+SELECT make_date(year, 12, 31) ::XAXIS, 'none'::HOVER_FOCUS, s ::CATEGORY, round(v, 2) ::LINECHART, ' %'::YFORMAT, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER,
        round(lo, 2) ::BAND_LOWER, round(hi, 2) ::BAND_UPPER, 'top'::LEGEND,
        'Altersstandardisiert:#111827; Ohne Pflegegrad 1 ohne Leistungen:#6aa9d8; Trend 1999–2015 fortgeschrieben:#9ca3af'::COLORS,
        CASE WHEN s = 'Trend 1999–2015 fortgeschrieben' AND year > 2015 THEN 'flow' ELSE 'solid' END ::LINESTYLE,
@@ -38,7 +38,7 @@ FROM l ORDER BY s, year;
 -- (b) Veränderung der Pflegequote je Altersgruppe, vorher und nachher
 SELECT 7::COL; SELECT 460::HEIGHT;
 WITH a AS (FROM read_parquet(getvariable('root') || '/care_break_age.parquet'))
-SELECT age ::XAXIS, p ::CATEGORY, round(v, 1) ::BARCHART, ' %'::YFORMAT, 1::FLIP, 0::REFLINE, 'top'::LEGEND,
+SELECT age ::XAXIS, 'none'::HOVER_FOCUS, p ::CATEGORY, round(v, 1) ::BARCHART, ' %'::YFORMAT, 1::FLIP, 0::REFLINE, 'top'::LEGEND,
        '1999–2015:#9ca3af; 2015–2023:#1f6fb2'::COLORS,
        (SELECT 'Vor 2015 kaum Veränderung je Altersgruppe · seither ' || replace(round(min(chg_after), 1)::VARCHAR, '.', ',') || ' bis ' ||
                replace(round(max(chg_after), 1)::VARCHAR, '.', ',') || ' % mehr je Jahr' FROM a) ::TITLE,

@@ -38,7 +38,7 @@ SELECT e.year, e.value / 1000, 100 * e.value / 1000 / m.gdp_bn, 1e6 * e.value / 
 FROM read_parquet(getvariable('root') || '/estimates.parquet') e JOIN macro m USING (year) WHERE e.key = 'health_spending_total';
 
 SELECT 6::COL; SELECT 280::HEIGHT;
-SELECT make_date(year, 7, 1) ::XAXIS, round(bn, 1) ::BARCHART, kind ::CATEGORY, 'Endgültig:#127a72; Prognose:#9fd6cf'::COLORS, 'none'::LEGEND,
+SELECT make_date(year, 7, 1) ::XAXIS, 'none'::HOVER_FOCUS, round(bn, 1) ::BARCHART, kind ::CATEGORY, 'Endgültig:#127a72; Prognose:#9fd6cf'::COLORS, 'none'::LEGEND,
        ' Mrd.'::YFORMAT, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER, '{y} Mrd. €'::TOOLTIP_FORMAT,
        '/d/overview'::LINK,
        '1 · Wie viel: ' || (SELECT round(bn)::INT || ' Mrd. € im Jahr ' || year FROM tot WHERE kind = 'Prognose') || ' (Prognose)' ::TITLE,
@@ -54,7 +54,7 @@ WHERE c.year = getvariable('gy') AND c.service = 'TOTAL' AND c.provider = 'TOTAL
 GROUP BY 1;
 
 SELECT 6::COL; SELECT 280::HEIGHT;
-SELECT payer ::XAXIS, round(bn, 1) ::BARCHART, ' Mrd.'::YFORMAT, 1::FLIP,
+SELECT payer ::XAXIS, 'none'::HOVER_FOCUS, round(bn, 1) ::BARCHART, ' Mrd.'::YFORMAT, 1::FLIP,
        round(pct, 1) AS "Anteil" ::TOOLTIP, '{y} Mrd. € ({Anteil} %)'::TOOLTIP_FORMAT,
        '/d/flows'::LINK,
        '2 · Wer zahlt: die GKV ' || (SELECT round(pct)::INT FROM pay WHERE payer = 'Gesetzliche Krankenversicherung (GKV)') || ' %, ' || getvariable('gy') ::TITLE,
@@ -70,7 +70,7 @@ WHERE c.year = getvariable('gy') AND c.payer = 'TOTAL' AND c.service = 'TOTAL'
 GROUP BY 1;
 
 SELECT 6::COL; SELECT 280::HEIGHT;
-SELECT name ::XAXIS, round(bn, 1) ::BARCHART, ' Mrd.'::YFORMAT, 1::FLIP,
+SELECT name ::XAXIS, 'none'::HOVER_FOCUS, round(bn, 1) ::BARCHART, ' Mrd.'::YFORMAT, 1::FLIP,
        round(pct, 1) AS "Anteil" ::TOOLTIP, '{y} Mrd. € ({Anteil} %)'::TOOLTIP_FORMAT,
        '/d/flows'::LINK,
        '3 · Wohin es fließt: Krankenhäuser, Praxen, Apotheken, Pflege' ::TITLE,
@@ -105,7 +105,7 @@ SELECT 6::COL;   -- die Breite der Ansichten (vor dem ersten ::VIEW)
 SELECT 'header'::VIEW_PLACEMENT;
 SELECT 'Stand' AS st_dis ::VIEW;
 SELECT 280::HEIGHT;
-SELECT short ::XAXIS, round(bn, 1) ::BARCHART, ' Mrd.'::YFORMAT, 1::FLIP,
+SELECT short ::XAXIS, 'none'::HOVER_FOCUS, round(bn, 1) ::BARCHART, ' Mrd.'::YFORMAT, 1::FLIP,
        '{y} Mrd. €'::TOOLTIP_FORMAT,
        '/d/diseases'::LINK,
        '4 · Welche Krankheiten: ' || (SELECT string_agg(short, ', ' ORDER BY bn DESC) FROM (SELECT short, bn FROM dis ORDER BY bn DESC LIMIT 3)) ::TITLE,
@@ -121,7 +121,7 @@ WITH t AS (
   WHERE d.level = 1),
 v AS (SELECT year, short AS s, bn, rk FROM t WHERE rk <= 6),
 g AS (SELECT s, max(bn) FILTER (WHERE year = (SELECT max(year) FROM v)) / max(bn) FILTER (WHERE year = (SELECT min(year) FROM v)) AS f, min(rk) AS rk FROM v GROUP BY s)
-SELECT make_date(year, 7, 1) ::XAXIS, s ::CATEGORY, round(bn, 1) ::LINECHART, ' Mrd.'::YFORMAT, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER, 'always'::POINTS, 'none'::LEGEND,
+SELECT make_date(year, 7, 1) ::XAXIS, 'none'::HOVER_FOCUS, s ::CATEGORY, round(bn, 1) ::LINECHART, ' Mrd.'::YFORMAT, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER, 'always'::POINTS, 'none'::LEGEND,
        '{series}: {y} Mrd. €'::TOOLTIP_FORMAT,
        'Seit ' || (SELECT min(year) FROM v) || ': ' || (SELECT string_agg(s || ' +' || round(100 * (f - 1))::INT || ' %', ', ' ORDER BY rk) FROM g WHERE rk <= 3) ::TITLE, '/d/diseases?tab=Ver%C3%A4nderung'::LINK,
        'Krankheitskosten der sechs teuersten ICD-10-Kapitel (Stand ' || (SELECT max(year) FROM v) || '; zusammen ' || (SELECT round(100 * sum(bn) FILTER (WHERE year = (SELECT max(year) FROM v)) / (SELECT sum(x.mio) / 1000 FROM read_parquet(getvariable('root') || '/dis_costs.parquet') x WHERE x.level = 1 AND x.year = (SELECT max(year) FROM v)))::INT FROM v) || ' % aller Krankheitskosten), Mrd. €, laufende Preise; alle Kapitel im Tab Veränderung der Seite Krankheiten. Destatis berechnet die Krankheitskosten nur für ' ||
@@ -132,7 +132,7 @@ SELECT 1::ENDVIEW;
 -- ---------------------------------------------------------------- 5 2025 and 2026
 
 SELECT 6::COL; SELECT 280::HEIGHT;
-SELECT area || CASE WHEN chg_pct IS NULL THEN ' (Volumen)' ELSE '' END ::XAXIS, round(coalesce(chg_pct, chg_vol_pct), 1) ::BARCHART, 'percent'::YFORMAT, 1::FLIP,
+SELECT area || CASE WHEN chg_pct IS NULL THEN ' (Volumen)' ELSE '' END ::XAXIS, 'none'::HOVER_FOCUS, round(coalesce(chg_pct, chg_vol_pct), 1) ::BARCHART, 'percent'::YFORMAT, 1::FLIP,
        round(mio / 1000, 1) AS "Mrd. €" ::TOOLTIP, CASE WHEN chg_pct IS NULL THEN 'Volumen' ELSE 'je Versicherten' END AS "Maß" ::TOOLTIP,
        '{y} % {Maß} ({Mrd. €} Mrd. €)'::TOOLTIP_FORMAT,
        '/d/insurance'::LINK,
@@ -145,7 +145,7 @@ ORDER BY coalesce(chg_pct, chg_vol_pct) DESC;
 
 SELECT 6::COL; SELECT 280::HEIGHT;
 -- @lint_allow design/unsorted-bars   (the four steps in the order of the decomposition)
-SELECT step ::XAXIS, round(bn, 1) ::BARCHART, ' Mrd.'::YFORMAT,
+SELECT step ::XAXIS, 'none'::HOVER_FOCUS, round(bn, 1) ::BARCHART, ' Mrd.'::YFORMAT,
        round(100 * bn / d) AS "Anteil" ::TOOLTIP, '+{y} Mrd. € ({Anteil} % des Anstiegs)'::TOOLTIP_FORMAT,
        '/d/drivers'::LINK,
        '6 · Warum es wächst: Krankheitskosten ' || (SELECT min(year) FROM ah) || '–' || (SELECT max(year) FROM ah) || ' +' || (SELECT round(any_value(d))::INT FROM dc) || ' Mrd. €' ::TITLE,

@@ -180,7 +180,7 @@ SELECT 'Wer eine neue Hausarztpraxis sucht, hört immer öfter: „Wir nehmen ke
        'plain'::MARKDOWN_STYLE;
 
 SELECT 6::COL; SELECT '27vh'::HEIGHT;
-SELECT make_date(year, 7, 1) ::XAXIS, measure_de ::CATEGORY, round(value) ::LINECHART, 'percent'::YFORMAT, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER, '{series}: {y} %'::TOOLTIP_FORMAT,
+SELECT make_date(year, 7, 1) ::XAXIS, 'none'::HOVER_FOCUS, measure_de ::CATEGORY, round(value) ::LINECHART, 'percent'::YFORMAT, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER, '{series}: {y} %'::TOOLTIP_FORMAT,
        'zu wenig Hausärzte am Wohnort:#c03a62; selbst Probleme bei der Hausarztsuche:#c27a1a; Hausarzttermin ohne Wartezeit:#127a72'::COLORS, 'top'::LEGEND,
        '„Zu wenig Hausärzte am Wohnort“: ' || (SELECT round(value)::INT FROM sv WHERE measure = 'zu_wenig_hausaerzte_wohnort' AND year = getvariable('sv0')) || ' % (' || getvariable('sv0') || ') → ' ||
          (SELECT round(value)::INT FROM sv WHERE measure = 'zu_wenig_hausaerzte_wohnort' AND year = getvariable('sv1')) || ' % (' || getvariable('sv1') || ')' ::TITLE,
@@ -191,7 +191,7 @@ FROM (SELECT year, value, CASE measure WHEN 'zu_wenig_hausaerzte_wohnort' THEN '
 ORDER BY year, measure_de;
 
 SELECT 6::COL; SELECT '27vh'::HEIGHT;
-SELECT year(stand)::VARCHAR ::XAXIS, round(value) ::BARCHART, 'freie Zulassungen'::YTITLE, 'center'::DATALABELS,
+SELECT year(stand)::VARCHAR ::XAXIS, 'none'::HOVER_FOCUS, round(value) ::BARCHART, 'freie Zulassungen'::YTITLE, 'center'::DATALABELS,
        CASE WHEN source_url LIKE '%bundestag%' THEN 'KBV-Auswertung (Bundestag)' ELSE 'KBV-Gesundheitsdaten' END ::CATEGORY,
        'KBV-Auswertung (Bundestag):#127a72; KBV-Gesundheitsdaten:#9fd6cf'::COLORS, 'top'::LEGEND, '{y} freie Hausarztzulassungen am Jahresende'::TOOLTIP_FORMAT,
        '/d/insurance?tab=Haus%C3%A4rzte'::LINK,
@@ -220,7 +220,7 @@ SELECT 'Die Zahl der Hausärztinnen und Hausärzte hat sich kaum verändert: ' |
        'plain'::MARKDOWN_STYLE;
 
 SELECT 6::COL; SELECT '27vh'::HEIGHT;
-SELECT make_date(year, 7, 1) ::XAXIS, s ::CATEGORY, round(v, 1) ::LINECHART, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER, 'je 100.000 Einwohner'::YTITLE,
+SELECT make_date(year, 7, 1) ::XAXIS, 'none'::HOVER_FOCUS, s ::CATEGORY, round(v, 1) ::LINECHART, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER, 'je 100.000 Einwohner'::YTITLE,
        'Köpfe:#127a72; Vollzeitäquivalente:#c03a62'::COLORS, 'top'::LEGEND, '{series}: {y} je 100.000 Einwohner'::TOOLTIP_FORMAT,
        '/d/insurance?tab=Haus%C3%A4rzte'::LINK,
        'Je 100.000 Einwohner: ' || (SELECT replace(round(heads_100k, 1)::VARCHAR, '.', ',') || ' Köpfe, ' || replace(round(fte_100k, 1)::VARCHAR, '.', ',') || ' volle Stellen (' || year || ')' FROM fte WHERE year = getvariable('y0')) ::TITLE,
@@ -229,7 +229,7 @@ FROM fte, LATERAL (VALUES ('Köpfe', heads_100k), ('Vollzeitäquivalente', fte_1
 ORDER BY year, s;
 
 SELECT 6::COL; SELECT '27vh'::HEIGHT;
-SELECT make_date(year, 7, 1) ::XAXIS, s ::CATEGORY, round(v, 1) ::LINECHART, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER, 'percent'::YFORMAT,
+SELECT make_date(year, 7, 1) ::XAXIS, 'none'::HOVER_FOCUS, s ::CATEGORY, round(v, 1) ::LINECHART, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER, 'percent'::YFORMAT,
        'angestellt:#5fb3a9; in Teilzeit:#c27a1a; 60 Jahre und älter:#c03a62'::COLORS, 'top'::LEGEND, '{series}: {y} %'::TOOLTIP_FORMAT,
        '/d/insurance?tab=Haus%C3%A4rzte'::LINK,
        (SELECT round(angestellt_pct)::INT || ' % angestellt, ' || round(teilzeit_pct)::INT || ' % in Teilzeit, ' || round(ab60_pct)::INT || ' % 60 Jahre und älter (' || year || ')' FROM fte WHERE year = getvariable('y0')) ::TITLE,
@@ -259,7 +259,7 @@ WITH c AS (
   FROM coh WHERE ruhestand = getvariable('d_ruhe') AND weiterbildung = getvariable('d_wb') AND year IN (getvariable('y0'), getvariable('y1')) GROUP BY ALL
   UNION ALL
   SELECT year::VARCHAR, ag, o, n FROM agegrp WHERE year = getvariable('b0'))
-SELECT ag ::XAXIS, s ::CATEGORY, round(n) ::BARCHART, 'Köpfe'::YTITLE, 'top'::LEGEND,
+SELECT ag ::XAXIS, 'none'::HOVER_FOCUS, s ::CATEGORY, round(n) ::BARCHART, 'Köpfe'::YTITLE, 'top'::LEGEND,
        getvariable('b0') || ':#9ca3af; ' || getvariable('y0') || ':#127a72; ' || getvariable('y1') || ' (Szenario):#9fd6cf' ::COLORS,
        '{series}: {y} Hausärzte'::TOOLTIP_FORMAT,
        '/d/insurance?tab=Haus%C3%A4rzte'::LINK,
@@ -270,7 +270,7 @@ SELECT ag ::XAXIS, s ::CATEGORY, round(n) ::BARCHART, 'Köpfe'::YTITLE, 'top'::L
 FROM c ORDER BY o, s;
 
 SELECT 6::COL; SELECT '27vh'::HEIGHT;
-SELECT make_date(year, 7, 1) ::XAXIS, s ::CATEGORY, round(v) ::LINECHART, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER, 'je Jahr'::YTITLE,
+SELECT make_date(year, 7, 1) ::XAXIS, 'none'::HOVER_FOCUS, s ::CATEGORY, round(v) ::LINECHART, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER, 'je Jahr'::YTITLE,
        'Facharztanerkennungen Allgemeinmedizin:#c27a1a; Zugänge (netto):#127a72; Abgänge:#c03a62'::COLORS, 'top'::LEGEND, '{series}: {y}'::TOOLTIP_FORMAT,
        (SELECT 'Anerkennungen ' || min(year) FILTER (WHERE anerkennungen IS NOT NULL) || ' → ' || max(year) FILTER (WHERE anerkennungen IS NOT NULL) || ': ' ||
                replace(format('{:,}', arg_min(anerkennungen, year)::INT), ',', '.') || ' → ' || replace(format('{:,}', arg_max(anerkennungen, year)::INT), ',', '.') ||
@@ -297,7 +297,7 @@ SELECT 'Ältere Menschen brauchen öfter ärztliche Hilfe. Die gesetzlichen Kass
        'plain'::MARKDOWN_STYLE;
 
 SELECT 5::COL; SELECT '27vh'::HEIGHT;
-SELECT age ::XAXIS, round(eur) ::BARCHART, '€'::YFORMAT, CASE WHEN w = 0 THEN 'nicht gezählt (Kinderärzte)' ELSE 'Gewicht der Nachfrage' END ::CATEGORY,
+SELECT age ::XAXIS, 'none'::HOVER_FOCUS, round(eur) ::BARCHART, '€'::YFORMAT, CASE WHEN w = 0 THEN 'nicht gezählt (Kinderärzte)' ELSE 'Gewicht der Nachfrage' END ::CATEGORY,
        'Gewicht der Nachfrage:#127a72; nicht gezählt (Kinderärzte):#cfd8d6'::COLORS, 'none'::LEGEND,
        '{x}: {y} € je Versichertenjahr'::TOOLTIP_FORMAT,
        'Ärztliche Versorgung je Versichertenjahr: ab 80 rund das ' || (SELECT replace(round(max(eur) FILTER (WHERE age_from = 80) / max(eur) FILTER (WHERE age_from = 20), 1)::VARCHAR, '.', ',') FROM agew) || '-Fache der 20- bis 24-Jährigen' ::TITLE,
@@ -311,7 +311,7 @@ WITH l AS (
   SELECT d.year, 'Bedarf', 100 * max(d.demand_ix) FILTER (WHERE d.variant = 'V2'), 100 * min(d.demand_ix), 100 * max(d.demand_ix) FROM dem d WHERE d.variant <> 'Ist' AND d.year <= getvariable('y1') GROUP BY d.year
   UNION ALL
   SELECT year, 'Arztzeit (Vollzeitäquivalente)', 100 * fte / getvariable('fte_y0'), NULL, NULL FROM fte)
-SELECT make_date(year, 7, 1) ::XAXIS, s ::CATEGORY, round(v, 1) ::LINECHART, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER, 100::REFLINE, 'Index (' || getvariable('y0') || ' = 100)' ::YTITLE,
+SELECT make_date(year, 7, 1) ::XAXIS, 'none'::HOVER_FOCUS, s ::CATEGORY, round(v, 1) ::LINECHART, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER, 100::REFLINE, 'Index (' || getvariable('y0') || ' = 100)' ::YTITLE,
        round(lo, 1) ::BAND_LOWER, round(hi, 1) ::BAND_UPPER, 'Bedarf:#c03a62; Arztzeit (Vollzeitäquivalente):#127a72'::COLORS, 'top'::LEGEND,
        CASE WHEN year > getvariable('y0') THEN 'flow' ELSE 'solid' END ::LINESTYLE,
        '{series}: {y}'::TOOLTIP_FORMAT,
@@ -390,7 +390,7 @@ FROM k;
 
 SELECT 6::COL; SELECT '27vh'::HEIGHT;
 WITH b AS (SELECT gruppe, eur AS e0 FROM honj WHERE year = getvariable('hy0'))
-SELECT make_date(h.year, 7, 1) ::XAXIS, s ::CATEGORY, round(v, 1) ::LINECHART, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER, 100::REFLINE, 'Index (' || getvariable('hy0') || ' = 100)' ::YTITLE,
+SELECT make_date(h.year, 7, 1) ::XAXIS, 'none'::HOVER_FOCUS, s ::CATEGORY, round(v, 1) ::LINECHART, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER, 100::REFLINE, 'Index (' || getvariable('hy0') || ' = 100)' ::YTITLE,
        'Fachärzte:#c03a62; Hausärzte:#127a72; Hausärzte (in Preisen von ' || getvariable('hy0') || '):#9fd6cf' ::COLORS, 'top'::LEGEND, '{series}: {y}'::TOOLTIP_FORMAT,
        '/d/insurance?tab=Haus%C3%A4rzte'::LINK,
        'GKV-Honorar ' || getvariable('hy0') || ' → ' || getvariable('hy') || ': Hausärzte +' ||
@@ -404,7 +404,7 @@ ORDER BY h.year, s;
 
 SELECT 6::COL; SELECT '27vh'::HEIGHT;
 WITH e AS (SELECT year, max(tsd_eur) FILTER (WHERE item = 'einnahmen') AS ein, max(tsd_eur) FILTER (WHERE item = 'reinertrag') AS rein FROM kost GROUP BY year)
-SELECT k.year::VARCHAR ::XAXIS, k.item_de ::CATEGORY, round(k.tsd_eur) ::BARCHART_STACKED, ' Tsd. €'::YFORMAT, 'top'::LEGEND,
+SELECT k.year::VARCHAR ::XAXIS, 'none'::HOVER_FOCUS, k.item_de ::CATEGORY, round(k.tsd_eur) ::BARCHART_STACKED, ' Tsd. €'::YFORMAT, 'top'::LEGEND,
        'Aufwendungen:#c03a62; Reinertrag:#127a72'::COLORS,
        round(e.ein) AS "Einnahmen" ::TOOLTIP, round(100 * e.rein / e.ein) AS "Anteil Reinertrag" ::TOOLTIP,
        '{series}: {y} Tsd. € (Einnahmen {Einnahmen} Tsd. €, Reinertrag {Anteil Reinertrag} % davon)'::TOOLTIP_FORMAT,
@@ -430,7 +430,7 @@ SELECT 'Deutschland hat viele Ärzte, aber einen kleinen Anteil davon in der All
        'plain'::MARKDOWN_STYLE;
 
 SELECT 7::COL; SELECT '27vh'::HEIGHT;
-SELECT round(phys_per_1000, 2) ::XAXIS, gp_per_1000 ::SCATTER, 'Ärztinnen und Ärzte je 1.000 Einwohner'::XTITLE, 'Allgemeinärzte je 1.000'::YTITLE,
+SELECT round(phys_per_1000, 2) ::XAXIS, 'none'::HOVER_FOCUS, gp_per_1000 ::SCATTER, 'Ärztinnen und Ärzte je 1.000 Einwohner'::XTITLE, 'Allgemeinärzte je 1.000'::YTITLE,
        CASE WHEN iso3 = 'DEU' THEN 'Deutschland' ELSE 'Übrige OECD' END ::CATEGORY, 'Deutschland:#c03a62; Übrige OECD:#127a72'::COLORS, 'none'::LEGEND,
        country ::LABEL, 10::LABEL_TOP, gp_per_1000 ::RANK, 6::SIZE,
        country AS "Land" ::TOOLTIP, round(gp_pct_physicians, 1) AS "Anteil" ::TOOLTIP, '{Land}'::TOOLTIP_HEADER,
@@ -441,7 +441,7 @@ SELECT round(phys_per_1000, 2) ::XAXIS, gp_per_1000 ::SCATTER, 'Ärztinnen und �
 FROM oe;
 
 SELECT 5::COL; SELECT '27vh'::HEIGHT;
-SELECT country ::XAXIS, round(gp_pct_physicians, 1) ::BARCHART, 'percent'::YFORMAT, 1::FLIP,
+SELECT country ::XAXIS, 'none'::HOVER_FOCUS, round(gp_pct_physicians, 1) ::BARCHART, 'percent'::YFORMAT, 1::FLIP,
        CASE WHEN iso3 = 'DEU' THEN 'Deutschland' ELSE 'Vergleichsländer' END ::CATEGORY, 'Deutschland:#c03a62; Vergleichsländer:#127a72'::COLORS, 'none'::LEGEND,
        (SELECT median(gp_pct_physicians) FROM oe) ::REFLINE, 'OECD-Median'::REFLINE_LABEL,
        '{y} % aller Ärzte'::TOOLTIP_FORMAT,
@@ -478,7 +478,7 @@ WITH l AS (
   FROM sc WHERE weiterbildung = getvariable('d_wb') AND delegation = getvariable('d_del') AND buerokratie = getvariable('d_bur') GROUP BY year
   UNION ALL
   SELECT year, 'Bedarf', demand, demand_lo, demand_hi FROM base)
-SELECT make_date(year, 7, 1) ::XAXIS, s ::CATEGORY, round(v) ::LINECHART, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER, 'Vollzeitäquivalente'::YTITLE,
+SELECT make_date(year, 7, 1) ::XAXIS, 'none'::HOVER_FOCUS, s ::CATEGORY, round(v) ::LINECHART, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER, 'Vollzeitäquivalente'::YTITLE,
        round(lo) ::BAND_LOWER, round(hi) ::BAND_UPPER, 'Angebot (Arztzeit):#127a72; Bedarf:#c03a62'::COLORS, 'top'::LEGEND,
        CASE WHEN year > getvariable('y0') THEN 'flow' ELSE 'solid' END ::LINESTYLE, '{series}: {y} volle Stellen'::TOOLTIP_FORMAT,
        '/d/insurance?tab=Haus%C3%A4rzte'::LINK,
@@ -497,7 +497,7 @@ w AS (
   UNION ALL SELECT 3, 'Neue arbeiten weniger Stunden', (b.heads - b.heads_old) * (p.fs - p.fn) FROM b, p
   UNION ALL SELECT 4, 'Mehrbedarf durch Alterung', b.demand - getvariable('fte_y0') FROM b
   UNION ALL SELECT 5, 'Lücke ' || getvariable('y1'), b.demand - b.fte FROM b)
-SELECT step ::XAXIS, round(v) ::BARCHART, 1::FLIP, 0::REFLINE,
+SELECT step ::XAXIS, 'none'::HOVER_FOCUS, round(v) ::BARCHART, 1::FLIP, 0::REFLINE,
        CASE WHEN i = 5 THEN 'Lücke' WHEN v >= 0 THEN 'vergrößert die Lücke' ELSE 'verkleinert die Lücke' END ::CATEGORY,
        'vergrößert die Lücke:#c03a62; verkleinert die Lücke:#2ca02c; Lücke:#111827'::COLORS, 'none'::LEGEND, '{y} volle Stellen'::TOOLTIP_FORMAT,
        'Lücke: ' || (SELECT replace(format('{:,}', (round(v / 100) * 100)::INT), ',', '.') FROM w WHERE i = 3) || ' Stellen aus kürzerer Arbeitszeit' ::TITLE,
@@ -530,7 +530,7 @@ WITH l AS (
   SELECT year, 'Bedarf' AS s, demand AS v FROM base
   UNION ALL SELECT year, 'Angebot ohne Hebel', fte_eff FROM base
   UNION ALL SELECT year, 'Angebot mit den gewählten Hebeln', fte_eff FROM sel)
-SELECT make_date(year, 7, 1) ::XAXIS, s ::CATEGORY, round(v) ::LINECHART, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER, 'Vollzeitäquivalente'::YTITLE,
+SELECT make_date(year, 7, 1) ::XAXIS, 'none'::HOVER_FOCUS, s ::CATEGORY, round(v) ::LINECHART, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER, 'Vollzeitäquivalente'::YTITLE,
        'Bedarf:#c03a62; Angebot ohne Hebel:#9ca3af; Angebot mit den gewählten Hebeln:#127a72'::COLORS, 'top'::LEGEND, '{series}: {y} volle Stellen'::TOOLTIP_FORMAT,
        CASE WHEN s = 'Angebot ohne Hebel' THEN 'dashed' ELSE 'solid' END ::LINESTYLE,
        (SELECT 'Lücke ' || getvariable('y1') || ': ' || CASE WHEN gap > 0 THEN replace(format('{:,}', (round(gap / 100) * 100)::INT), ',', '.') || ' volle Stellen' ELSE 'keine (Puffer ' || replace(format('{:,}', (round(-gap / 100) * 100)::INT), ',', '.') || ')' END ||
@@ -543,7 +543,7 @@ SELECT make_date(year, 7, 1) ::XAXIS, s ::CATEGORY, round(v) ::LINECHART, '%Y'::
 FROM l ORDER BY year, s;
 
 SELECT 5::COL; SELECT '25vh'::HEIGHT;
-SELECT hebel || CASE WHEN stufe IS NOT NULL THEN ': ' || stufe ELSE '' END ::XAXIS, round(v) ::BARCHART, 1::FLIP, 0::REFLINE,
+SELECT hebel || CASE WHEN stufe IS NOT NULL THEN ': ' || stufe ELSE '' END ::XAXIS, 'none'::HOVER_FOCUS, round(v) ::BARCHART, 1::FLIP, 0::REFLINE,
        CASE WHEN i = 6 THEN 'Lücke' WHEN i = 5 THEN 'zusammen' ELSE 'einzeln' END ::CATEGORY, 'einzeln:#5fb3a9; zusammen:#127a72; Lücke:#c03a62'::COLORS, 'none'::LEGEND,
        '{y} volle Stellen'::TOOLTIP_FORMAT,
        'Wirkung ' || getvariable('y1') || ': zusammen ' || (SELECT CASE WHEN v >= 0 THEN '+' ELSE '−' END || replace(format('{:,}', (round(abs(v) / 100) * 100)::INT), ',', '.') FROM eff WHERE i = 5) || ' volle Stellen' ::TITLE,
