@@ -7,8 +7,10 @@
 --      <raw>/intl/oecd_gp.csv (OECD, Ärzte nach Kategorie; pipeline/fetch/intl/NOTES.md)
 --      <raw>/baek/anerkennungen.csv (Bundesärztekammer, Ärztestatistik, Tabelle 9; pipeline/fetch/baek/)
 --      <raw>/kbv/versichertenbefragung/vb_long.csv, tss/tss_bund.csv (KBV-Versichertenbefragung 2006–2021,
---        Terminservicestellen), <raw>/kbv/bedarfsplanung/bp_kv.csv, bp_bund.csv (offene Sitze, Mittelbereiche);
---        all from pipeline/fetch/kbv/vb_bp_to_csv.py, see pipeline/fetch/kbv/NOTES.md
+--        Terminservicestellen), <raw>/kbv/bedarfsplanung/bp_kv.csv, bp_bund.csv (freie Hausarztzulassungen =
+--        Niederlassungsmöglichkeiten, Mittelbereiche); all from pipeline/fetch/kbv/vb_bp_to_csv.py, see pipeline/fetch/kbv/NOTES.md
+--      <raw>/kbv/bedarfsplanung/pb_geometrie_2025.csv, mb_hausaerzte_2025.csv, wfs_vg_ha_25_mittelbereiche.json,
+--        <raw>/kbv/regional/kreis_hausaerzte.csv (Karte der Planungsbereiche, Alter je Kreis; regional_to_csv.py, NOTES section 5)
 --      <out>/laender_total.parquet (Einwohner je Land)
 --      <hdir>/*.csv  hand-typed figures with source, URL and page per row (pipeline/hausaerzte/):
 --        evidenz.csv         zitierte Fakten zu den Optionen (Delegation, Bürokratie, Weiterbildung, …)
@@ -26,6 +28,9 @@
 --      <out>/hag_survey.parquet, hag_regional.parquet, hag_regional_bund.parquet, hag_intl.parquet, hag_evidence.parquet,
 --           hag_options.parquet, hag_nachwuchs.parquet
 --      <out>/hag_params.parquet    key, value, note: every calibrated number the story cites
+--      <out>/hag_pb.parquet        985 hausärztliche Planungsbereiche: Versorgungsgrad, Klasse, festgestellte (drohende)
+--                                  Unterversorgung, Einwohner, freie Zulassungen (Schätzung), Kreis (≥ 90 %) mit Alter, WKT
+--      <out>/hag_kreis.parquet     Hausärzte je Kreis und KV 2019–2025 (KBV I.1.1.8): über 65, Durchschnittsalter, je 100 000
 -- Variables: raw, out, hdir (pipeline/hausaerzte), i18n_csv (pipeline/i18n_de.csv; German country names)
 
 -- ---------------------------------------------------------------- parameters of the scenario (docs/methoden.md, 10)
@@ -365,8 +370,8 @@ SELECT CASE WHEN count(*) FILTER (WHERE belege LIKE '%??%' OR belege LIKE '%{%')
             ELSE error('optionen.csv: unknown placeholder in ' || string_agg(option, ', ') FILTER (WHERE belege LIKE '%??%' OR belege LIKE '%{%')) END FROM hag_options;
 COPY (FROM hag_options ORDER BY o) TO (getvariable('out') || '/hag_options.parquet') (FORMAT parquet);
 
--- ---------------------------------------------------------------- 10 Bedarfsplanung: offene Hausarztsitze je KV und Land (hag_regional, hag_regional_bund)
--- bedarfsplanung_kv.csv: KBV-Auswertung der Meldungen der KVen (offene Sitze) und Mittelbereiche nach Versorgungsgrad (KBV-Gesundheitsdaten);
+-- ---------------------------------------------------------------- 10 Bedarfsplanung: freie Hausarztzulassungen je KV und Land (hag_regional, hag_regional_bund)
+-- bp_kv.csv: KBV-Auswertung der Meldungen der KVen (Niederlassungsmöglichkeiten, Messgröße offene_sitze) und Mittelbereiche nach Versorgungsgrad (KBV-Gesundheitsdaten);
 -- KV Nordrhein und Westfalen-Lippe zusammen = Nordrhein-Westfalen. Einwohner je Land: Gesundheitsausgaben / je Einwohner (laender_total).
 CREATE OR REPLACE TEMP TABLE bpk AS
 FROM read_csv(getvariable('raw') || '/kbv/bedarfsplanung/bp_kv.csv', header = true, quote = '"', all_varchar = true);
@@ -382,7 +387,55 @@ COPY (
 SELECT stand::DATE AS stand, measure, value::DOUBLE AS value, source_url, note
 FROM read_csv(getvariable('raw') || '/kbv/bedarfsplanung/bp_bund.csv', header = true, quote = '"', all_varchar = true) WHERE stand IS NOT NULL ORDER BY measure, stand
 ) TO (getvariable('out') || '/hag_regional_bund.parquet') (FORMAT parquet);
--- check: KV-Summe = Bundeswert der offenen Sitze je Stichtag (±10, Rundung der KV-Meldungen)
-SELECT CASE WHEN max(abs(k.s - b.v)) <= 10 THEN 'ok: offene Sitze, Summe der KVen = Bund (max. Abweichung ' || round(max(abs(k.s - b.v)), 2) || ')' ELSE error('offene Sitze: KVen ≠ Bund') END
+-- check: KV-Summe = Bundeswert der freien Zulassungen je Stichtag (±10, Rundung der KV-Meldungen)
+SELECT CASE WHEN max(abs(k.s - b.v)) <= 10 THEN 'ok: freie Zulassungen, Summe der KVen = Bund (max. Abweichung ' || round(max(abs(k.s - b.v)), 2) || ')' ELSE error('freie Zulassungen: KVen ≠ Bund') END
 FROM (SELECT stand, sum(value::DOUBLE) AS s FROM bpk WHERE measure = 'offene_sitze' GROUP BY stand) k
 JOIN (SELECT stand, value::DOUBLE AS v FROM read_csv(getvariable('raw') || '/kbv/bedarfsplanung/bp_bund.csv', header = true, quote = '"', all_varchar = true) WHERE measure = 'offene_sitze_hausaerzte') b USING (stand);
+
+-- ---------------------------------------------------------------- 11 Karte: Versorgungsgrad je Planungsbereich, Alter der Hausärzte je Kreis (hag_pb, hag_kreis)
+-- pb_geometrie_2025.csv and kreis_hausaerzte.csv from pipeline/fetch/kbv/regional_to_csv.py (NOTES section 5):
+-- geometry = BKG VG250 Gemeinden (Berlin: Bezirke) dissolved per hausärztlichem Planungsbereich, simplified (WGS84 WKT).
+-- Versorgungsgrad and the flags: KBV WFS layer of the Planungsbereiche 31.12.2025 (mb_hausaerzte_2025.csv: + KV).
+-- Freie Zulassungen je Planungsbereich: the KBV publishes them only per KV; here an estimate from the Versorgungsgrad,
+-- the Einwohner je Arzt of the layer (ewa_ha_25: Versorgungsgrad × ewa / 100 = 1 609, the Verhältniszahl, in the
+-- median) and the BBSR population: Ärzte (Ist) = Einwohner / ewa; frei = Ist × (110 / Versorgungsgrad − 1), at least
+-- 0, rounded down to quarter mandates. Berlin: no population per Planungsbereich, no estimate.
+-- Alter je Kreis: KBV I.1.1.8 (Hausärztliche Fachgruppen); joined to a Planungsbereich only when ≥ 90 % of its
+-- population lives in that one Kreis (krs_share), never spread over several Kreise.
+CREATE OR REPLACE TEMP TABLE kreis AS
+FROM read_csv(getvariable('raw') || '/kbv/regional/kreis_hausaerzte.csv', header = true, types = {'key': 'VARCHAR', 'ew': 'BIGINT'});
+SET VARIABLE kr_y = (SELECT max(year) FROM kreis);
+CREATE OR REPLACE TEMP TABLE pbw AS
+SELECT (f.properties->>'ogc_fid')::INT AS kbv_id, (f.properties->>'ewa_ha_25')::DOUBLE AS ewa
+FROM (SELECT unnest(features) AS f FROM read_json(getvariable('raw') || '/kbv/bedarfsplanung/wfs_vg_ha_25_mittelbereiche.json'));
+CREATE OR REPLACE TEMP TABLE hag_pb AS
+WITH g AS (FROM read_csv(getvariable('raw') || '/kbv/bedarfsplanung/pb_geometrie_2025.csv', header = true, types = {'krs_ags': 'VARCHAR', 'ew': 'BIGINT'})),
+m AS (FROM read_csv(getvariable('raw') || '/kbv/bedarfsplanung/mb_hausaerzte_2025.csv', header = true)),
+lc AS (SELECT DISTINCT kv, land_code FROM bpk)
+SELECT g.kbv_id, g.pb_name AS pb, m.kv, lc.land_code AS iso, m.versorgungsgrad_pct AS vg,
+       CASE WHEN vg < 75 THEN 'unter 75 %' WHEN vg < 90 THEN '75 bis 90 %' WHEN vg < 100 THEN '90 bis 100 %' WHEN vg < 110 THEN '100 bis 110 %' ELSE '110 % und mehr' END AS klasse,
+       CASE WHEN vg < 75 THEN 1 WHEN vg < 90 THEN 2 WHEN vg < 100 THEN 3 WHEN vg < 110 THEN 4 ELSE 5 END AS klasse_o,
+       m.unterversorgung::BOOLEAN AS uv, m.drohende_unterversorgung::BOOLEAN AS duv, m.zusaetzlicher_lokaler_bedarf::BOOLEAN AS lvb,
+       g.ew, g.ew / w.ewa AS aerzte, w.ewa,
+       CASE WHEN g.ew IS NOT NULL THEN greatest(0, floor(4 * (g.ew / w.ewa) * (110 / m.versorgungsgrad_pct - 1)) / 4) END AS frei,
+       g.n_gemeinden, g.krs_ags, g.krs_name, g.krs_share,
+       CASE WHEN g.krs_share >= 0.9 THEN k.ueber65_pct END AS k_ueber65_pct, CASE WHEN g.krs_share >= 0.9 THEN k.alter_mean END AS k_alter,
+       CASE WHEN g.krs_share >= 0.9 THEN k.je_100k END AS k_je_100k,
+       g.wkt
+FROM g JOIN m ON m.ogc_fid = g.kbv_id JOIN pbw w USING (kbv_id) JOIN lc USING (kv)
+LEFT JOIN kreis k ON k.typ = 'kreis' AND k.year = getvariable('kr_y') AND k.key = g.krs_ags;
+SELECT CASE WHEN count(*) = 985 AND count(wkt) = 985 AND count(vg) = 985 THEN 'ok: 985 Planungsbereiche mit Geometrie und Versorgungsgrad' ELSE error('hag_pb: ' || count(*) || ' rows') END FROM hag_pb;
+-- check: estimated freie Zulassungen against the KBV value per KV (without Berlin); a report, not a stop
+SELECT 'freie Zulassungen geschätzt ' || round(sum(e)) || ' gegen KBV ' || round(sum(o)) || ' (ohne Berlin, ' || round(100 * (sum(e) / sum(o) - 1), 1) || ' %)'
+FROM (SELECT p.kv, sum(p.frei) AS e, any_value(b.value::DOUBLE) AS o FROM hag_pb p JOIN bpk b ON b.kv = p.kv AND b.measure = 'offene_sitze' AND year(b.stand::DATE) = 2025
+      WHERE p.kv <> 'Berlin' GROUP BY p.kv);
+COPY (FROM hag_pb ORDER BY kbv_id) TO (getvariable('out') || '/hag_pb.parquet') (FORMAT parquet, COMPRESSION zstd);
+COPY (
+SELECT k.year, k.typ, k.key, CASE WHEN k.typ = 'kreis' THEN k.key END AS ags, k.name, k.weiblich_pct, k.ueber65_pct, k.alter_mean, k.angestellte_pct, k.je_100k, k.ew,
+       p.n_pb, p.n_pb_u100, p.n_pb_u90, p.n_pb_u75, p.vg_min
+FROM kreis k
+LEFT JOIN (SELECT krs_ags, count(*) AS n_pb, count(*) FILTER (WHERE vg < 100) AS n_pb_u100, count(*) FILTER (WHERE vg < 90) AS n_pb_u90,
+                  count(*) FILTER (WHERE vg < 75) AS n_pb_u75, min(vg) AS vg_min
+           FROM hag_pb WHERE krs_share >= 0.9 GROUP BY krs_ags) p ON k.typ = 'kreis' AND k.year = getvariable('kr_y') AND p.krs_ags = k.key
+ORDER BY k.year, k.typ, k.key
+) TO (getvariable('out') || '/hag_kreis.parquet') (FORMAT parquet);

@@ -17,7 +17,8 @@
 #   then build_cpi_monthly.sql: monthly CPI (61111-0002) plus the BMWE projection (estimates.csv) -> cpi_monthly.parquet
 #   then build_hausaerzte.sql: GKV-Honorar, Kostenstruktur, Zahl der Hausärzte, HzV (kbv/, destatis/kostenstruktur/, gkv/) -> ha_*.parquet
 #   then build_hausaerzte_story.sql: the Hausärzte story (hausaerzte/): Arztzeit, Zu- und Abgänge, Bedarf, Szenario 2035,
-#     cited figures from pipeline/hausaerzte/*.csv, OECD intl/oecd_gp.csv -> hag_*.parquet
+#     cited figures from pipeline/hausaerzte/*.csv, OECD intl/oecd_gp.csv, map of the Planungsbereiche and age per Kreis
+#     (kbv/bedarfsplanung/pb_geometrie_2025.csv, kbv/regional/kreis_hausaerzte.csv from pipeline/fetch/kbv/fetch_regional.sh) -> hag_*.parquet
 #   then care_break.sh: Pflege vorher/nachher (care_std, care_break_*), build_care_reform.sql: PSG II 2016 → 2018 (care_reform*), and demography/run.sh: age-structure correction and outlook with credentia (demo_*.parquet)
 # then translate.sql (German category names from i18n_de.csv) and
 # writes <out>/meta.json (build time, files, coverage per source).
@@ -30,7 +31,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --raw) RAW="$2"; shift 2 ;;
     --out) OUT="$2"; shift 2 ;;
-    *) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+    *) sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
   esac
 done
 DEFAULT_DUCKDB="$REPO/.cache/tools/duckdb-v1.5.6/duckdb"

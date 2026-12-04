@@ -41,6 +41,10 @@ CREATE OR REPLACE TEMP TABLE haa AS FROM read_parquet(getvariable('root') || '/h
 CREATE OR REPLACE TEMP TABLE hon AS FROM read_parquet(getvariable('root') || '/ha_honorar.parquet');
 CREATE OR REPLACE TEMP TABLE kost AS FROM read_parquet(getvariable('root') || '/ha_kosten.parquet') WHERE fach = 'allgemeinmedizin' AND kind = 'summe';
 CREATE OR REPLACE TEMP VIEW cpi AS SELECT year, index_2020 FROM read_parquet(getvariable('root') || '/cpi.parquet') WHERE coicop = 'ALL';
+-- 5 Regional: 985 hausärztliche Planungsbereiche (Versorgungsgrad, WKT) und Hausärzte je Kreis (Alter), jüngster Stand
+CREATE OR REPLACE TEMP TABLE pb AS FROM read_parquet(getvariable('root') || '/hag_pb.parquet');
+CREATE OR REPLACE TEMP TABLE kr AS FROM read_parquet(getvariable('root') || '/hag_kreis.parquet')
+WHERE typ = 'kreis' AND year = (SELECT max(year) FROM read_parquet(getvariable('root') || '/hag_kreis.parquet'));
 
 SET VARIABLE y0 = (SELECT value::INT FROM par WHERE key = 'y0');
 SET VARIABLE y1 = (SELECT value::INT FROM par WHERE key = 'y1');
@@ -56,25 +60,37 @@ SET VARIABLE hy0 = (SELECT min(year) FROM hon);
 -- Kostenstruktur: first and last year
 SET VARIABLE ky0 = (SELECT min(year) FROM kost);
 SET VARIABLE ky1 = (SELECT max(year) FROM kost);
--- Befragung: erstes und letztes Jahr der Frage nach Hausärzten am Wohnort; offene Sitze: jüngster Stichtag
+-- Befragung: erstes und letztes Jahr der Frage nach Hausärzten am Wohnort; freie Zulassungen: jüngster Stichtag
 SET VARIABLE sv0 = (SELECT min(year) FROM sv WHERE measure = 'zu_wenig_hausaerzte_wohnort');
 SET VARIABLE sv1 = (SELECT max(year) FROM sv WHERE measure = 'zu_wenig_hausaerzte_wohnort');
 SET VARIABLE sw0 = (SELECT min(year) FROM sv WHERE measure = 'ha_termin_keine_wartezeit');
 SET VARIABLE sw1 = (SELECT max(year) FROM sv WHERE measure = 'ha_termin_keine_wartezeit');
 SET VARIABLE ry = (SELECT max(year) FROM reg WHERE measure = 'offene_sitze');
--- offene Sitze bundesweit: die Reihe der KBV-Auswertung im Bundestag (BT-Drs. 21/1315), ohne den Wert einer anderen Quelle
+-- freie Hausarztzulassungen (Niederlassungsmöglichkeiten, Messgröße offene_sitze) bundesweit: die Reihe der KBV-Auswertung
+-- im Bundestag (BT-Drs. 21/1315), ohne den Wert einer anderen Quelle
 SET VARIABLE rb0 = (SELECT min(year(stand)) FROM regb WHERE measure = 'offene_sitze_hausaerzte' AND source_url LIKE '%bundestag%');
 SET VARIABLE rb1 = (SELECT max(year(stand)) FROM regb WHERE measure = 'offene_sitze_hausaerzte' AND source_url LIKE '%bundestag%');
-SET VARIABLE ry0 = (SELECT min(year) FROM reg WHERE measure = 'offene_sitze');
--- Bedarfsplanung je Land, jüngster Stichtag
-CREATE OR REPLACE TEMP VIEW regl AS
-SELECT iso, land, any_value(kv) AS kv,
-       max(value) FILTER (WHERE measure = 'offene_sitze') AS offen, max(je_100k) FILTER (WHERE measure = 'offene_sitze') AS je_100k,
-       max(value) FILTER (WHERE measure = 'planungsbereiche_derived') AS mb, max(value) FILTER (WHERE measure = 'mb_vg_unter_100_derived') AS mb_u100,
-       max(value) FILTER (WHERE measure = 'mb_vg_unter_75_derived') AS mb_u75
-FROM reg WHERE year = getvariable('ry') GROUP BY iso, land;
 -- OECD: the latest year with values for at least 25 members
 SET VARIABLE iy = (SELECT max(year) FROM (SELECT year, count(*) n FROM intl GROUP BY year) WHERE n >= 25);
+
+-- ---------------------------------------------------------------- 5 Regional: Planungsbereiche nach Versorgungsgrad, Alter der Hausärzte je Kreis
+-- „alt“: mindestens jeder fünfte Hausarzt im Kreis ist über 65 (KBV veröffentlicht regional nur den Anteil über 65, nicht 60+).
+-- Ein Planungsbereich bekommt den Wert eines Kreises nur, wenn ≥ 90 % seiner Einwohner darin leben (hag_pb.k_ueber65_pct).
+SET VARIABLE alt = 20;
+SET VARIABLE pb_n = (SELECT count(*) FROM pb);
+SET VARIABLE pb_u100 = (SELECT count(*) FROM pb WHERE vg < 100);
+SET VARIABLE pb_u90 = (SELECT count(*) FROM pb WHERE vg < 90);
+SET VARIABLE pb_u75 = (SELECT count(*) FROM pb WHERE vg < 75);
+SET VARIABLE pb_uv = (SELECT count(*) FROM pb WHERE uv);
+SET VARIABLE pb_duv = (SELECT count(*) FROM pb WHERE duv);
+SET VARIABLE pb_ew_u90 = (SELECT sum(ew) FROM pb WHERE vg < 90);
+SET VARIABLE pb_risk = (SELECT count(*) FROM pb WHERE vg < 90 AND k_ueber65_pct >= getvariable('alt'));
+SET VARIABLE pb_risk_ew = (SELECT sum(ew) FROM pb WHERE vg < 90 AND k_ueber65_pct >= getvariable('alt'));
+SET VARIABLE pb_risk_top = (SELECT string_agg(pb || ' (' || round(vg)::INT || ' %, ' || krs_name || ')', ', ' ORDER BY vg)
+                            FROM (FROM pb WHERE vg < 90 AND k_ueber65_pct >= getvariable('alt') ORDER BY vg LIMIT 3));
+SET VARIABLE kr_alt = (SELECT count(*) FROM kr WHERE ueber65_pct >= getvariable('alt'));
+SET VARIABLE ha65 = (SELECT 100 * max(value) FILTER (WHERE measure = 'alter_ueber65') / sum(value) FILTER (WHERE measure LIKE 'alter%') FROM haa WHERE year = (SELECT max(year) FROM haa));
+SET VARIABLE ha60 = (SELECT 100 * sum(value) FILTER (WHERE measure IN ('alter_60_65', 'alter_ueber65')) / sum(value) FILTER (WHERE measure LIKE 'alter%') FROM haa WHERE year = (SELECT max(year) FROM haa));
 
 -- ---------------------------------------------------------------- 3 Ruhestand und Nachwuchs: Altersgruppen y0 und, im Szenario, y1
 CREATE OR REPLACE TEMP VIEW agegrp AS
@@ -159,9 +175,8 @@ SELECT 'Wer eine neue Hausarztpraxis sucht, hört immer öfter: „Wir nehmen ke
        (SELECT round(value)::INT FROM sv WHERE measure = 'ha_termin_keine_wartezeit' AND year = getvariable('sw1')) || ' % (' || getvariable('sw1') || ') einen Termin; neuere Befragungen hat die KBV nicht veröffentlicht. Die Terminservicestellen (116117) vermittelten ' ||
        (SELECT max(year) FROM sv WHERE measure = 'tss_hausaerzte') || ' rund ' || (SELECT replace(format('{:,}', (round(value / 1000) * 1000)::INT), ',', '.') FROM sv WHERE measure = 'tss_hausaerzte' AND year = (SELECT max(year) FROM sv WHERE measure = 'tss_hausaerzte')) ||
        ' Hausarzttermine (' || (SELECT min(year) FROM sv WHERE measure = 'tss_hausaerzte' AND value > 0) || ': ' || (SELECT replace(format('{:,}', value::INT), ',', '.') FROM sv WHERE measure = 'tss_hausaerzte' AND year = (SELECT min(year) FROM sv WHERE measure = 'tss_hausaerzte' AND value > 0)) ||
-       '; der Anstieg folgt vor allem dem Ausbau der Servicestellen durch das Terminservice- und Versorgungsgesetz 2019). Zugleich bleiben Sitze leer: Ende ' || getvariable('rb1') || ' hätten sich nach der Bedarfsplanung noch **' ||
-       (SELECT replace(format('{:,}', round(value)::INT), ',', '.') FROM regb WHERE measure = 'offene_sitze_hausaerzte' AND year(stand) = getvariable('rb1')) || ' Hausärzte** niederlassen können (' || getvariable('rb0') || ': ' ||
-       (SELECT replace(format('{:,}', round(value)::INT), ',', '.') FROM regb WHERE measure = 'offene_sitze_hausaerzte' AND year(stand) = getvariable('rb0')) || '). Diese Geschichte fragt in elf Kapiteln, warum, und was helfen könnte (weiter mit **Next**; ein Klick auf ein Diagramm öffnet die Seite, die tiefer geht). Die Zahlen sind aus den Quellen berechnet, das Szenario ist eine eigene Rechnung. [← Zu den Dashboards](/d/insurance?tab=Haus%C3%A4rzte) · [Die andere Geschichte: Mehr als Alterung](/geschichte/)'::MARKDOWN,
+       '; der Anstieg folgt vor allem dem Ausbau der Servicestellen nach dem Terminservice- und Versorgungsgesetz 2019). Ende ' || getvariable('rb1') || ' gab es **' ||
+       (SELECT replace(format('{:,}', round(value)::INT), ',', '.') FROM regb WHERE measure = 'offene_sitze_hausaerzte' AND year(stand) = getvariable('rb1')) || ' freie Hausarztzulassungen**: Niederlassungsmöglichkeiten nach der Bedarfsplanung, bis die Region als überversorgt gilt (110 %). Diese Geschichte fragt in elf Kapiteln, warum, und was helfen könnte (weiter mit **Next**; ein Klick auf ein Diagramm führt tiefer). Die Zahlen sind aus den Quellen berechnet, das Szenario ist selbst gerechnet. [← Zu den Dashboards](/d/insurance?tab=Haus%C3%A4rzte) · [Die andere Geschichte: Mehr als Alterung](/geschichte/)'::MARKDOWN,
        'plain'::MARKDOWN_STYLE;
 
 SELECT 6::COL; SELECT '27vh'::HEIGHT;
@@ -176,14 +191,14 @@ FROM (SELECT year, value, CASE measure WHEN 'zu_wenig_hausaerzte_wohnort' THEN '
 ORDER BY year, measure_de;
 
 SELECT 6::COL; SELECT '27vh'::HEIGHT;
-SELECT year(stand)::VARCHAR ::XAXIS, round(value) ::BARCHART, 'offene Sitze'::YTITLE, 'center'::DATALABELS,
+SELECT year(stand)::VARCHAR ::XAXIS, round(value) ::BARCHART, 'freie Zulassungen'::YTITLE, 'center'::DATALABELS,
        CASE WHEN source_url LIKE '%bundestag%' THEN 'KBV-Auswertung (Bundestag)' ELSE 'KBV-Gesundheitsdaten' END ::CATEGORY,
-       'KBV-Auswertung (Bundestag):#127a72; KBV-Gesundheitsdaten:#9fd6cf'::COLORS, 'top'::LEGEND, '{y} offene Hausarztsitze am Jahresende'::TOOLTIP_FORMAT,
+       'KBV-Auswertung (Bundestag):#127a72; KBV-Gesundheitsdaten:#9fd6cf'::COLORS, 'top'::LEGEND, '{y} freie Hausarztzulassungen am Jahresende'::TOOLTIP_FORMAT,
        '/d/insurance?tab=Haus%C3%A4rzte'::LINK,
-       'Offene Hausarztsitze: ' || (SELECT replace(format('{:,}', round(value)::INT), ',', '.') FROM regb WHERE measure = 'offene_sitze_hausaerzte' AND year(stand) = getvariable('rb0')) || ' (' || getvariable('rb0') || ') → ' ||
+       'Freie Hausarztzulassungen: ' || (SELECT replace(format('{:,}', round(value)::INT), ',', '.') FROM regb WHERE measure = 'offene_sitze_hausaerzte' AND year(stand) = getvariable('rb0')) || ' (' || getvariable('rb0') || ') → ' ||
          (SELECT replace(format('{:,}', round(value)::INT), ',', '.') FROM regb WHERE measure = 'offene_sitze_hausaerzte' AND year(stand) = getvariable('rb1')) || ' (' || getvariable('rb1') || ')' ::TITLE,
-       'Niederlassungsmöglichkeiten für Hausärzte nach der Bedarfsplanung am Jahresende (Summe der Kassenärztlichen Vereinigungen, in Versorgungsaufträgen; halbe und viertel möglich): so viele könnten sich noch niederlassen, bis ein Planungsbereich als voll versorgt gilt (Versorgungsgrad 110 %). Bis ' || getvariable('rb1') || ': Auswertung der KBV in der Antwort der Bundesregierung (BT-Drs. 21/1315, S. 7); ' ||
-         (SELECT max(year(stand)) FROM regb WHERE measure = 'offene_sitze_hausaerzte') || ': KBV-Gesundheitsdaten (Bedarfsplanungsumfrage der KVen), eine andere Auswertung: der Rückgang ist kein Trend. Die KBV schreibt von „rund 5.000“ unbesetzten Sitzen. Klick: Kassen und Haushalt, Tab Hausärzte.'::INFO
+       'Freie Hausarztzulassungen = Niederlassungsmöglichkeiten nach der Bedarfsplanung am Jahresende (Summe der Kassenärztlichen Vereinigungen, in Versorgungsaufträgen; halbe und viertel möglich): so viele Hausärzte dürften sich noch niederlassen, bis ihr Planungsbereich als überversorgt gilt und gesperrt wird (Versorgungsgrad 110 %). Auch ein Bereich mit 100 % hat also noch freie Zulassungen; die Zahl ist eine Obergrenze, nicht die Zahl fehlender Ärzte (wo es knapp ist, zeigt der Versorgungsgrad, Kapitel 5). Bis ' || getvariable('rb1') || ': Auswertung der KBV in der Antwort der Bundesregierung (BT-Drs. 21/1315, S. 7); ' ||
+         (SELECT max(year(stand)) FROM regb WHERE measure = 'offene_sitze_hausaerzte') || ': KBV-Gesundheitsdaten (Bedarfsplanungsumfrage der KVen), eine andere Auswertung: der Rückgang ist kein Trend. Die KBV spricht von „rund 5.000“ nicht besetzten Hausarztsitzen. Klick: Kassen und Haushalt, Tab Hausärzte.'::INFO
 FROM regb WHERE measure = 'offene_sitze_hausaerzte' ORDER BY stand;
 
 
@@ -308,37 +323,43 @@ FROM l ORDER BY year, s;
 
 
 -- ================================================================ 5
-SELECT 'Regional: wo Sitze offen sind' ::GUIDE_STEP;
+SELECT 'Regional: wo Hausärzte fehlen' ::GUIDE_STEP;
 
-SELECT 12::COL;
-SELECT 'Die Lücke ist ungleich verteilt. Ende ' || getvariable('ry') || ' waren je 100.000 Einwohner in ' || (SELECT arg_max(land, je_100k) FROM regl) || ' ' ||
-       (SELECT replace(round(max(je_100k), 1)::VARCHAR, '.', ',') FROM regl) || ' Hausarztsitze offen, in ' || (SELECT arg_min(land, je_100k) FROM regl) || ' ' ||
-       (SELECT replace(round(min(je_100k), 1)::VARCHAR, '.', ',') FROM regl) || '. Geplant wird in ' || (SELECT round(sum(mb))::INT FROM regl) ||
-       ' Mittelbereichen, meist eine Stadt mit ihrem Umland. In **' || (SELECT round(sum(mb_u100))::INT FROM regl) || '** davon lag der Versorgungsgrad unter 100 % des Solls, in ' ||
-       (SELECT round(sum(mb_u75))::INT FROM regl) || ' unter 75 %, der Schwelle zur Unterversorgung. Förmlich festgestellt haben die Landesausschüsse Unterversorgung in ' ||
-       (SELECT round(sum(value))::INT FROM reg WHERE measure = 'unterversorgt_derived' AND year = getvariable('ry')) || ' und drohende Unterversorgung in ' ||
-       (SELECT round(sum(value))::INT FROM reg WHERE measure = 'drohend_unterversorgt_derived' AND year = getvariable('ry')) ||
-       ' Mittelbereichen. Die Bedarfsplanung zählt Ärzte gegen eine feste Zahl von Einwohnern je Arzt (mit einem Faktor für Alter und Krankheitslast); Wartezeiten und Aufnahmestopps misst sie nicht. Auch ein „voll versorgter“ Bereich kann also Praxen haben, die niemanden mehr aufnehmen.'::MARKDOWN,
+SELECT 4::COL;
+SELECT 'Wo Hausärzte fehlen, zeigt der **Versorgungsgrad**: die Hausärzte vor Ort gegen das Soll der Bedarfsplanung (rund einer je ' ||
+       (SELECT replace(format('{:,}', round(median(vg * ewa / 100))::INT), ',', '.') FROM pb) || ' Einwohner). Ende ' || getvariable('ry') || ' lagen **' || getvariable('pb_u100') || ' von ' || getvariable('pb_n') ||
+       '** Planungsbereichen unter 100 % und **' || getvariable('pb_u75') || ' unter 75 %**, der Schwelle zur Unterversorgung; festgestellt hat sie der Landesausschuss in ' ||
+       getvariable('pb_uv') || ' Bereichen, drohende in ' || getvariable('pb_duv') || '.
+
+Eng wird es, wo auch die Ärzte alt sind: **' || getvariable('pb_risk') || ' Bereiche** unter 90 % (' || replace(round(getvariable('pb_risk_ew') / 1e6, 1)::VARCHAR, '.', ',') ||
+       ' Mio. Einwohner) liegen in Kreisen, in denen mindestens jeder fünfte Hausarzt über 65 ist, am knappsten ' || getvariable('pb_risk_top') || '.
+
+Freie Hausarztzulassungen (Niederlassungsmöglichkeiten nach der Bedarfsplanung, bis die Region als überversorgt gilt, 110 %) gibt es auch über 100 %: eine Obergrenze, nicht die Zahl fehlender Ärzte.'::MARKDOWN,
        'plain'::MARKDOWN_STYLE;
 
-SELECT 6::COL; SELECT '29vh'::HEIGHT;
-SELECT iso ::REGION, round(je_100k, 1) AS "offene Sitze je 100.000 Einwohner" ::BARCHART, 'de-states'::BOUNDARIES,
-       land || ': ' || replace(round(je_100k, 1)::VARCHAR, '.', ',') || ' je 100.000 Einwohner (' || replace(format('{:,}', round(offen)::INT), ',', '.') || ' Sitze)' ::LABEL,
-       'Offene Hausarztsitze je 100.000 Einwohner, Ende ' || getvariable('ry') || ': am meisten in ' || (SELECT arg_max(land, je_100k) FROM regl) ::TITLE,
-       'Niederlassungsmöglichkeiten für Hausärzte nach der Bedarfsplanung am ' || strftime(make_date(getvariable('ry'), 12, 31), '%d.%m.%Y') || ' je 100.000 Einwohner (' || (SELECT max(year) FROM read_parquet(getvariable('root') || '/laender_total.parquet')) ||
-         '); Nordrhein-Westfalen: KV Nordrhein und KV Westfalen-Lippe zusammen. Einwohner je Land: Gesundheitsausgaben je Land geteilt durch die Ausgaben je Einwohner (AG GGRdL). Quelle: KBV-Gesundheitsdaten (Bedarfsplanungsumfrage der KVen); eigene Berechnung. Karte: © BKG (VG2500), dl-de/by-2-0.'::INFO
-FROM regl ORDER BY je_100k DESC;
+SELECT 4::COL; SELECT '50vh'::HEIGHT;
+SELECT wkt ::MAP, klasse ::CATEGORY,
+       'unter 75 %:#8e1b3e; 75 bis 90 %:#c03a62; 90 bis 100 %:#eaa3b5; 100 bis 110 %:#9fd6cf; 110 % und mehr:#127a72'::COLORS, 'bottom'::LEGEND,
+       pb || ' (KV ' || kv || '): Versorgungsgrad ' || replace(round(vg, 1)::VARCHAR, '.', ',') || ' %; ' ||
+         CASE WHEN uv THEN 'Unterversorgung festgestellt' WHEN duv THEN 'drohende Unterversorgung festgestellt' WHEN lvb THEN 'zusätzlicher lokaler Bedarf festgestellt' ELSE 'keine Feststellung des Landesausschusses' END ||
+         '; freie Zulassungen ' || coalesce('(geschätzt) ' || replace(round(frei, 2)::VARCHAR, '.', ','), 'für Berlin nicht geschätzt') ||
+         coalesce('; Kreis ' || krs_name || ': ' || replace(round(k_ueber65_pct, 1)::VARCHAR, '.', ',') || ' % der Hausärzte über 65', '; liegt in mehreren Kreisen') ::LABEL,
+       getvariable('pb_u100') || ' von ' || getvariable('pb_n') || ' Bereichen unter 100 %, ' || getvariable('pb_u75') || ' unter 75 %' ::TITLE,
+       'Versorgungsgrad der Hausärzte je hausärztlichem Planungsbereich am 31.12.' || getvariable('ry') || ' (ohne ermächtigte Ärzte): Ist-Einwohner je Hausarzt gegen das Soll der Bedarfsplanungs-Richtlinie. Unter 75 %: Schwelle zur Unterversorgung; ab 110 %: überversorgt, keine neuen Zulassungen. Ob Unterversorgung vorliegt, stellt der Landesausschuss fest (§ 100 SGB V). ' ||
+         'Freie Zulassungen je Bereich veröffentlicht die KBV nicht; die Schätzung im Hinweis rechnet aus Versorgungsgrad, Einwohnern je Arzt und Einwohnerzahl bis 110 % (Summe ' ||
+         (SELECT replace(format('{:,}', round(sum(frei))::INT), ',', '.') FROM pb) || ' ohne Berlin; die KBV meldet je KV etwa 6 % mehr). Kreiswert nur, wenn mindestens 90 % der Einwohner in einem Kreis leben. Quelle: KBV-Gesundheitsdaten (Bedarfsplanungsumfrage der KVen, 31.12.' || getvariable('ry') || '); Zuordnung der Gemeinden und Schätzung: eigene Berechnung. Karte: © BKG (' || getvariable('ry') || ') dl-de/by-2-0, VG250 Gemeinden; Geoportal Berlin (Bezirke), dl-de/zero-2.0; Geometrie verändert (zusammengefasst, vereinfacht). Klick: Kassen und Haushalt, Tab Hausärzte.'::INFO,
+       '/d/insurance?tab=Haus%C3%A4rzte'::LINK
+FROM pb ORDER BY klasse_o, kbv_id;
 
-SELECT 6::COL; SELECT '29vh'::HEIGHT;
-SELECT land ::XAXIS, round(100 * mb_u100 / mb) ::BARCHART, 'percent'::YFORMAT, 1::FLIP,
-       round(mb_u100) AS "unter 100 %" ::TOOLTIP, round(mb) AS "Mittelbereiche" ::TOOLTIP, round(mb_u75) AS "unter 75 %" ::TOOLTIP,
-       '{y} % der Mittelbereiche unter dem Soll ({unter 100 %} von {Mittelbereiche}; unter 75 %: {unter 75 %})'::TOOLTIP_FORMAT,
-       (SELECT round(100 * sum(mb_u100) / sum(mb))::INT FROM regl) ::REFLINE, 'Deutschland'::REFLINE_LABEL,
-       'Mittelbereiche unter dem Soll: Deutschland ' || (SELECT round(100 * sum(mb_u100) / sum(mb))::INT FROM regl) || ' %, ' || (SELECT arg_max(land, mb_u100 / mb) FROM regl) || ' ' ||
-         (SELECT round(100 * max(mb_u100 / mb))::INT FROM regl) || ' %' ::TITLE,
-       'Anteil der Mittelbereiche (Planungsbereiche der Hausärzte) je Land mit einem Versorgungsgrad unter 100 % am ' || strftime(make_date(getvariable('ry'), 12, 31), '%d.%m.%Y') ||
-         ' (ohne ermächtigte Ärzte). Die KBV veröffentlicht den Versorgungsgrad je Mittelbereich; die Zuordnung zu den Ländern über die Kartengeometrie und die Zählung sind eigene Berechnungen. Quelle: KBV-Gesundheitsdaten, Versorgungsgrade.'::INFO
-FROM regl ORDER BY mb_u100 / mb DESC;
+SELECT 4::COL; SELECT '50vh'::HEIGHT;
+SELECT ags ::REGION, 'de-districts'::BOUNDARIES, round(ueber65_pct, 1) AS "Hausärzte über 65 (%)" ::BARCHART, '0,10,15,20,25,50'::CLASSES,
+       name || ': ' || replace(round(ueber65_pct, 1)::VARCHAR, '.', ',') || ' % über 65, im Mittel ' || replace(round(alter_mean, 1)::VARCHAR, '.', ',') || ' Jahre, ' ||
+         replace(round(je_100k, 1)::VARCHAR, '.', ',') || ' Hausärzte je 100.000 Einwohner' ||
+         CASE WHEN n_pb_u90 > 0 THEN '; ' || n_pb_u90 || ' Planungsbereich' || CASE WHEN n_pb_u90 > 1 THEN 'e' ELSE '' END || ' unter 90 %' ELSE '' END ::LABEL,
+       'Hausärzte über 65: in ' || getvariable('kr_alt') || ' von ' || (SELECT count(*) FROM kr) || ' Kreisen mindestens jeder fünfte' ::TITLE,
+       'Anteil der Hausärzte (Allgemeinmedizin, praktische Ärzte, hausärztliche Internisten; Personen, angestellte eingeschlossen) über 65 Jahre je Kreis am 31.12.' || (SELECT max(year) FROM kr) || ', zugeordnet nach dem Ort der Hauptpraxis. Feiner als je Kreis und für 60 Jahre und älter veröffentlicht die KBV keine Altersangaben; Kreise und Planungsbereiche decken sich nicht, deshalb zwei Karten. Bundesweit über 65: ' ||
+         replace(round(getvariable('ha65'), 1)::VARCHAR, '.', ',') || ' %, 60 und älter: ' || replace(round(getvariable('ha60'), 1)::VARCHAR, '.', ',') || ' % (Bundesarztregister). Quelle: KBV-Gesundheitsdaten, Regionale Verteilung der Ärzte (Bundesarztregister). Karte: © BKG (VG2500), dl-de/by-2-0.'::INFO
+FROM kr ORDER BY ueber65_pct DESC;
 
 
 
@@ -382,13 +403,13 @@ LATERAL (SELECT CASE h.gruppe WHEN 'hausaerzte' THEN 'Hausärzte' ELSE 'Fachärz
 ORDER BY h.year, s;
 
 SELECT 6::COL; SELECT '27vh'::HEIGHT;
-SELECT year::VARCHAR ::XAXIS, item_de ::CATEGORY, round(tsd_eur) ::BARCHART_STACKED, ' Tsd. €'::YFORMAT, 'top'::LEGEND,
+SELECT year::VARCHAR ::XAXIS, item_de ::CATEGORY, round(tsd_eur) ::BARCHART, ' Tsd. €'::YFORMAT, 'top'::LEGEND,
        'Aufwendungen:#c03a62; Reinertrag:#127a72'::COLORS, '{series}: {y} Tsd. €'::TOOLTIP_FORMAT,
        '/d/insurance?tab=Haus%C3%A4rzte'::LINK,
        'Je Praxis für Allgemeinmedizin ' || getvariable('ky0') || ' → ' || getvariable('ky1') || ': Aufwendungen +' ||
          (SELECT round(100 * (max(tsd_eur) FILTER (WHERE item = 'aufwendungen' AND year = getvariable('ky1')) / max(tsd_eur) FILTER (WHERE item = 'aufwendungen' AND year = getvariable('ky0')) - 1))::INT FROM kost) || ' %, Reinertrag +' ||
          (SELECT round(100 * (max(tsd_eur) FILTER (WHERE item = 'reinertrag' AND year = getvariable('ky1')) / max(tsd_eur) FILTER (WHERE item = 'reinertrag' AND year = getvariable('ky0')) - 1))::INT FROM kost) || ' %' ::TITLE,
-       'Einnahmen einer Praxis für Allgemeinmedizin aus allen Quellen (Kasse, privat, sonstige) = Aufwendungen + Reinertrag, in Tsd. € (nominal). Der Reinertrag ist kein Gehalt: Aus ihm zahlen die Inhaber (im Mittel mehr als eine Person je Praxis) Altersvorsorge, Versicherungen und Steuern. Erhoben ' || getvariable('ky0') || ', 2019 und seit 2021 jährlich. Quelle: Statistisches Bundesamt (Destatis), Kostenstrukturstatistik im medizinischen Bereich. Klick: Kassen und Haushalt, Tab Hausärzte.'::INFO
+       'Aufwendungen und Reinertrag einer Praxis für Allgemeinmedizin nebeneinander, in Tsd. € (nominal); zusammen sind sie die Einnahmen aus allen Quellen (Kasse, privat, sonstige). Der Reinertrag ist kein Gehalt: Aus ihm zahlen die Inhaber (im Mittel mehr als eine Person je Praxis) Altersvorsorge, Versicherungen und Steuern. Erhoben ' || getvariable('ky0') || ', 2019 und seit 2021 jährlich. Quelle: Statistisches Bundesamt (Destatis), Kostenstrukturstatistik im medizinischen Bereich. Klick: Kassen und Haushalt, Tab Hausärzte.'::INFO
 FROM kost WHERE item IN ('aufwendungen', 'reinertrag') ORDER BY year, item;
 
 
@@ -441,7 +462,7 @@ SELECT 'Ein einfaches Rechenmodell schreibt den Altersaufbau der Hausärzte fort
         FROM (SELECT getvariable('gap1') - (b.heads - b.heads_old) * (max(pr.value) FILTER (WHERE pr.key = 'vza_je_kopf_bestand') - max(pr.value) FILTER (WHERE pr.key = 'vza_je_kopf_neue')) AS g
               FROM base b, par pr WHERE b.year = getvariable('y1') GROUP BY b.heads, b.heads_old)) || '. Eine volle Stelle behandelt heute rund ' ||
        (SELECT replace(format('{:,}', (round(value / 10) * 10)::INT), ',', '.') FROM par WHERE key = 'patienten_je_vza') || ' Patienten im Quartal; die Lücke entspricht der Versorgung von rund **' ||
-       replace(round(getvariable('gap1_pat') / 1e6, 1)::VARCHAR, '.', ',') || ' Mio. Patienten**, zusätzlich zu den heute offenen Sitzen. Keine Vorhersage: Ein Rückblick-Test mit den Raten bis 2019 lag ' || getvariable('y0') || ' um ' ||
+       replace(round(getvariable('gap1_pat') / 1e6, 1)::VARCHAR, '.', ',') || ' Mio. Patienten**, zusätzlich zu den heute freien Hausarztzulassungen. Keine Vorhersage: Ein Rückblick-Test mit den Raten bis 2019 lag ' || getvariable('y0') || ' um ' ||
        (SELECT replace(round(abs(100 * (max(value) FILTER (WHERE key = 'backtest_modell') / max(value) FILTER (WHERE key = 'backtest_register') - 1)), 1)::VARCHAR, '.', ',') FROM par) || ' % zu niedrig, weil die Zugänge danach stiegen.'::MARKDOWN,
        'caution: Rechenszenario'::MARKDOWN_TONE;
 
@@ -460,7 +481,7 @@ SELECT make_date(year, 7, 1) ::XAXIS, s ::CATEGORY, round(v) ::LINECHART, '%Y'::
        'Szenario ' || getvariable('y1') || ': ' || replace(format('{:,}', (round((SELECT fte FROM base WHERE year = getvariable('y1')) / 100) * 100)::INT), ',', '.') || ' volle Stellen für einen Bedarf von ' ||
          replace(format('{:,}', (round((SELECT demand FROM base WHERE year = getvariable('y1')) / 100) * 100)::INT), ',', '.') ::TITLE,
        'Vollzeitäquivalente der Hausärzte bis ' || getvariable('y0') || ' (Register), danach Szenario: Zugänge und Abgänge wie im Mittel ' || getvariable('cal_from') || '–' || getvariable('y0') || '; Band: Ruhestand ein Jahr früher bis zwei Jahre später. Bedarf: Arztzeit ' || getvariable('y0') ||
-         ' × Bedarfsindex (Kapitel 4), Band: Bevölkerungsvarianten V1–V5. Der Bedarf ist am Stand ' || getvariable('y0') || ' gemessen; heute schon offene Sitze sind darin nicht enthalten. Methode und Annahmen: docs/methoden.md, Abschnitt 10. Eigene Berechnung; Daten: KBV, Bundesärztekammer, Destatis, BAS.'::INFO
+         ' × Bedarfsindex (Kapitel 4), Band: Bevölkerungsvarianten V1–V5. Der Bedarf ist am Stand ' || getvariable('y0') || ' gemessen; die heute schon freien Zulassungen sind darin nicht enthalten. Methode und Annahmen: docs/methoden.md, Abschnitt 10. Eigene Berechnung; Daten: KBV, Bundesärztekammer, Destatis, BAS.'::INFO
 FROM l ORDER BY year, s;
 
 SELECT 5::COL; SELECT '27vh'::HEIGHT;
@@ -494,7 +515,7 @@ SELECT option AS h_bur ::BUTTONS, short ::OPTION_LABEL, is_default ::DEFAULT, 'B
 SELECT 12::COL;
 SELECT 'Mit den gewählten Hebeln fehlten ' || getvariable('y1') || ' rechnerisch ' ||
        CASE WHEN s.gap > 0 THEN 'rund **' || replace(format('{:,}', (round(s.gap / 100) * 100)::INT), ',', '.') || ' volle Stellen** (' || replace(round(s.gap_patients / 1e6, 1)::VARCHAR, '.', ',') || ' Mio. Patienten im Quartal)'
-            ELSE '**keine Stellen** mehr, es bliebe ein Puffer von rund ' || replace(format('{:,}', (round(-s.gap / 100) * 100)::INT), ',', '.') || ' Stellen für heute offene Sitze' END ||
+            ELSE '**keine Stellen** mehr, es bliebe ein Puffer von rund ' || replace(format('{:,}', (round(-s.gap / 100) * 100)::INT), ',', '.') || ' Stellen für heute freie Zulassungen' END ||
        ', ohne Hebel rund ' || replace(format('{:,}', (round(getvariable('gap1') / 100) * 100)::INT), ',', '.') || '. Mehr Weiterbildung wirkt erst ab ' || (SELECT min(from_year) FROM lev WHERE lever = 'weiterbildung') ||
        ', die anderen Hebel in wenigen Jahren. Die Stufen sind Annahmen (Belege im nächsten Kapitel); ob frei werdende Arztzeit in die Versorgung geht, ist offen.'::MARKDOWN,
        'plain'::MARKDOWN_STYLE
@@ -546,7 +567,7 @@ SELECT 'Vorbehalte und Quellen' ::GUIDE_STEP;
 
 SELECT 12::COL;
 SELECT '**Was diese Geschichte nicht sagt.** Sie misst Arztzeit mit den Gewichten der Bedarfsplanung, nicht mit tatsächlichen Stunden; ein voller Versorgungsauftrag zählt 1, auch wenn Ärzte länger oder kürzer arbeiten. Zu- und Abgänge sind aus der Altersstruktur berechnet (gleich viele je Jahrgang innerhalb einer Altersgruppe angenommen), keine gemeldeten Praxisaufgaben. Der Bedarf wächst im Szenario nur durch Zahl und Alter der Menschen, gewichtet mit den GKV-Ausgaben für alle Ärzte je Altersgruppe; ein Profil der Hausarztkontakte nach Alter ist nicht veröffentlicht. Er ist am Stand ' || getvariable('y0') ||
-       ' gemessen, in dem schon Sitze offen sind. Neue Ärztinnen und Ärzte arbeiten im Szenario wie heute die Angestellten (' || (SELECT replace(round(value, 2)::VARCHAR, '.', ',') FROM par WHERE key = 'vza_je_kopf_neue') ||
+       ' gemessen, in dem schon Zulassungen frei sind. Neue Ärztinnen und Ärzte arbeiten im Szenario wie heute die Angestellten (' || (SELECT replace(round(value, 2)::VARCHAR, '.', ',') FROM par WHERE key = 'vza_je_kopf_neue') ||
        ' volle Stellen je Kopf); arbeiten sie wie heute alle im Mittel, ' ||
        (SELECT CASE WHEN abs(g) < 500 THEN 'gäbe es ' || getvariable('y1') || ' rechnerisch fast keine Lücke: Die Lücke entsteht vor allem aus der kürzeren Arbeitszeit je Kopf'
                     ELSE 'wäre die Lücke ' || getvariable('y1') || ' rund ' || replace(format('{:,}', (round(g / 100) * 100)::INT), ',', '.') || ' statt ' || replace(format('{:,}', (round(getvariable('gap1') / 100) * 100)::INT), ',', '.') || ' Stellen' END

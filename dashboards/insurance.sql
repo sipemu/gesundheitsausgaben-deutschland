@@ -11,6 +11,8 @@
 -- gkv_rates, spv_years, pkv_years (pipeline/build_gkv.sql) and bund_titel (build_bund.sql).
 --   ha_honorar, ha_kosten, ha_aerzte, ha_hzv (pipeline/build_hausaerzte.sql) for the tab „Hausärzte“:
 --   KBV-Honorarbericht (to 3. Quartal 2024), Destatis-Kostenstruktur, Bundesarztregister, KJ1 § 73b.
+--   hag_pb, hag_kreis, hag_regional (pipeline/build_hausaerzte_story.sql, Abschnitt 11): Versorgungsgrad je hausärztlichem
+--   Planungsbereich (Karte aus BKG VG250 Gemeinden, WKT), Hausärzte über 65 je Kreis, freie Zulassungen je Land.
 --   * KV45 results are provisional and cumulative (Q1, H1, Q1–3, Q1–4); a
 --     single quarter is the difference of two releases. KJ1 is the final year.
 --   * Growth rates per insured person, as BMG publishes them; home nursing
@@ -153,6 +155,20 @@ SET VARIABLE ha_ks0 = (SELECT min(year) FROM hak WHERE kind = 'aufwendungen');
 SET VARIABLE ha_zv = (SELECT max(year) FROM hazv);
 SET VARIABLE ha_kbv_src = 'Quelle: Abrechnungsstatistik der Kassenärztlichen Bundesvereinigung; Honorarbericht nach § 87c SGB V 1. Quartal ' || (SELECT min(year) FROM ha_h) ||
   ' bis ' || getvariable('ha_n') || '. Quartal ' || getvariable('ha_y') || '; Stand September 2026.';
+-- Hausärzte regional (pipeline/build_hausaerzte_story.sql, Abschnitt 11): 985 Planungsbereiche mit Versorgungsgrad und
+-- Geometrie (WKT), Hausärzte je Kreis (Alter), freie Zulassungen je Land
+CREATE OR REPLACE TEMP TABLE hpb AS FROM read_parquet(getvariable('root') || '/hag_pb.parquet');
+CREATE OR REPLACE TEMP TABLE hkr AS FROM read_parquet(getvariable('root') || '/hag_kreis.parquet')
+WHERE typ = 'kreis' AND year = (SELECT max(year) FROM read_parquet(getvariable('root') || '/hag_kreis.parquet'));
+CREATE OR REPLACE TEMP VIEW hreg AS
+SELECT iso, land, max(value) FILTER (WHERE measure = 'offene_sitze') AS frei, max(je_100k) FILTER (WHERE measure = 'offene_sitze') AS je_100k,
+       max(value) FILTER (WHERE measure = 'planungsbereiche_derived') AS pb, max(value) FILTER (WHERE measure = 'mb_vg_unter_100_derived') AS pb_u100
+FROM read_parquet(getvariable('root') || '/hag_regional.parquet')
+WHERE year = (SELECT max(year) FROM read_parquet(getvariable('root') || '/hag_regional.parquet') WHERE measure = 'offene_sitze') GROUP BY iso, land;
+SET VARIABLE ha_pb_u100 = (SELECT count(*) FROM hpb WHERE vg < 100);
+SET VARIABLE ha_pb_u75 = (SELECT count(*) FROM hpb WHERE vg < 75);
+SET VARIABLE ha_pb_n = (SELECT count(*) FROM hpb);
+SET VARIABLE ha_kr_y = (SELECT max(year) FROM hkr);
 
 -- share of the benefit areas shown in the GKV table in all benefit spending, last year
 SET VARIABLE gkv_cover = (SELECT 100 * sum(mio) FILTER (WHERE kind = 'benefit') / max(mio) FILTER (WHERE area = 'Leistungsausgaben insgesamt')
@@ -578,11 +594,56 @@ SELECT year::VARCHAR ::XAXIS, round(v / 1000, 2) ::BARCHART, ' Mrd.'::YFORMAT,
          ' (nominal). Anteil: an der „Summe ärztliche Behandlung“ der KJ1 (' || (SELECT replace(round(va / 1000, 1)::VARCHAR, '.', ',') FROM hazv WHERE year = getvariable('ha_zv')) || ' Mrd. € im Jahr ' || getvariable('ha_zv') || getvariable('in_p') || ', Tab „GKV nach Bereichen“: Ärzte (ambulant)). Quelle: BMG, KJ1.' || getvariable('rinfo') ::INFO
 FROM hazv ORDER BY year;
 
+-- regional: Versorgungsgrad je Planungsbereich, die Bereiche unter 75 %, Alter je Kreis, freie Zulassungen je Land
+SELECT 7::COL; SELECT 640::HEIGHT;
+SELECT wkt ::MAP, klasse ::CATEGORY,
+       'unter 75 %:#8e1b3e; 75 bis 90 %:#c03a62; 90 bis 100 %:#eaa3b5; 100 bis 110 %:#9fd6cf; 110 % und mehr:#127a72'::COLORS, 'bottom'::LEGEND,
+       pb || ' (KV ' || kv || '): Versorgungsgrad ' || replace(round(vg, 1)::VARCHAR, '.', ',') || ' %; ' ||
+         CASE WHEN uv THEN 'Unterversorgung festgestellt' WHEN duv THEN 'drohende Unterversorgung festgestellt' WHEN lvb THEN 'zusätzlicher lokaler Bedarf festgestellt' ELSE 'keine Feststellung des Landesausschusses' END ||
+         '; freie Zulassungen ' || coalesce('(geschätzt) ' || replace(round(frei, 2)::VARCHAR, '.', ','), 'für Berlin nicht geschätzt') ||
+         coalesce('; Kreis ' || krs_name || ': ' || replace(round(k_ueber65_pct, 1)::VARCHAR, '.', ',') || ' % der Hausärzte über 65', '; liegt in mehreren Kreisen') ::LABEL,
+       getvariable('ha_pb_u100') || ' von ' || getvariable('ha_pb_n') || ' hausärztlichen Planungsbereichen unter 100 %, ' || getvariable('ha_pb_u75') || ' unter 75 %' ::TITLE,
+       'Versorgungsgrad der Hausärzte je Planungsbereich (meist ein Mittelbereich: eine Stadt mit ihrem Umland) am 31.12.' || getvariable('ha_kr_y') || ', ohne ermächtigte Ärzte: Ist-Einwohner je Hausarzt gegen das Soll der Bedarfsplanungs-Richtlinie (rund ' ||
+         (SELECT replace(format('{:,}', round(median(vg * ewa / 100))::INT), ',', '.') FROM hpb) || ' Einwohner je Hausarzt, angepasst an Alter und Krankheitslast). Unter 75 %: Schwelle zur Unterversorgung; ab 110 % gilt der Bereich als überversorgt und ist für neue Zulassungen gesperrt. ' ||
+         'Unterversorgung und drohende Unterversorgung sind Feststellungen des Landesausschusses (§ 100 SGB V): ' || (SELECT count(*) FILTER (WHERE uv) || ' bzw. ' || count(*) FILTER (WHERE duv) FROM hpb) || ' Bereiche. ' ||
+         'Freie Hausarztzulassungen (Niederlassungsmöglichkeiten bis 110 %) veröffentlicht die KBV nur je KV; je Bereich sind sie geschätzt aus Versorgungsgrad, Einwohnern je Arzt und Einwohnerzahl (BBSR), zusammen ' ||
+         (SELECT replace(format('{:,}', round(sum(frei))::INT), ',', '.') FROM hpb) || ' ohne Berlin, etwa 6 % weniger als die KBV-Werte der KVen. Kreiswert nur, wenn mindestens 90 % der Einwohner in einem Kreis leben. ' ||
+         'Quelle: KBV-Gesundheitsdaten (Bedarfsplanungsumfrage der KVen); BBSR Bonn 2026, Raumgliederungen (Einwohner); Zuordnung und Schätzung: eigene Berechnung. Karte: © BKG (' || getvariable('ha_kr_y') || ') dl-de/by-2-0, VG250 Gemeinden, und Geoportal Berlin (Bezirke), dl-de/zero-2.0; Geometrie verändert (zusammengefasst, vereinfacht).'::INFO
+FROM hpb ORDER BY klasse_o, kbv_id;
+
+SELECT 5::COL; SELECT 640::HEIGHT;
+SELECT pb || ' (' || kv || ')' AS "Planungsbereich (KV)" ::TABLE, round(vg, 1) AS "VG %",
+       CASE WHEN uv THEN 'Unterversorgung' WHEN duv THEN 'drohend' ELSE '–' END AS "Festgestellt",
+       round(k_ueber65_pct, 1) AS "Ü65 %",
+       'Die ' || getvariable('ha_pb_u75') || ' Planungsbereiche unter 75 %: ' || count(*) FILTER (WHERE uv) OVER () || ' mit festgestellter Unterversorgung' ::TITLE,
+       'Planungsbereiche mit einem Versorgungsgrad unter 75 % am 31.12.' || getvariable('ha_kr_y') || ', der niedrigste zuerst. Festgestellt: Beschluss des Landesausschusses über Unterversorgung oder drohende Unterversorgung. VG: Versorgungsgrad. Ü65: Anteil der Hausärzte über 65 Jahre in dem Kreis, in dem mindestens 90 % der Einwohner des Bereichs leben (leer: mehrere Kreise). Quelle: KBV-Gesundheitsdaten; eigene Zuordnung.'::INFO
+FROM hpb WHERE vg < 75 ORDER BY vg;
+
+SELECT 6::COL; SELECT 480::HEIGHT;
+SELECT ags ::REGION, 'de-districts'::BOUNDARIES, round(ueber65_pct, 1) AS "Hausärzte über 65 (%)" ::BARCHART, '0,10,15,20,25,50'::CLASSES,
+       name || ': ' || replace(round(ueber65_pct, 1)::VARCHAR, '.', ',') || ' % über 65, im Mittel ' || replace(round(alter_mean, 1)::VARCHAR, '.', ',') || ' Jahre, ' ||
+         replace(round(je_100k, 1)::VARCHAR, '.', ',') || ' Hausärzte je 100.000 Einwohner' ||
+         CASE WHEN n_pb_u90 > 0 THEN '; ' || n_pb_u90 || ' Planungsbereich' || CASE WHEN n_pb_u90 > 1 THEN 'e' ELSE '' END || ' unter 90 %' ELSE '' END ::LABEL,
+       'Hausärzte über 65 je Kreis, ' || getvariable('ha_kr_y') || ': von ' || (SELECT replace(round(min(ueber65_pct), 1)::VARCHAR, '.', ',') FROM hkr) || ' % (' || (SELECT arg_min(name, ueber65_pct) FROM hkr) || ') bis ' ||
+         (SELECT replace(round(max(ueber65_pct), 1)::VARCHAR, '.', ',') FROM hkr) || ' % (' || (SELECT arg_max(name, ueber65_pct) FROM hkr) || ')' ::TITLE,
+       'Anteil der Hausärzte (Personen, angestellte eingeschlossen) über 65 Jahre je Kreis am 31.12.' || getvariable('ha_kr_y') || ', nach dem Ort der Hauptpraxis. Feiner als je Kreis und für 60 Jahre und älter veröffentlicht die KBV keine regionalen Altersangaben. Kreise und Planungsbereiche decken sich nicht; deshalb eine eigene Karte, im Hinweis die Zahl der Planungsbereiche unter 90 %, die zu mindestens 90 % im Kreis liegen. Quelle: KBV-Gesundheitsdaten, Regionale Verteilung der Ärzte (Bundesarztregister). Karte: © BKG (VG2500), dl-de/by-2-0.'::INFO
+FROM hkr ORDER BY ueber65_pct DESC;
+
+SELECT 6::COL; SELECT 480::HEIGHT;
+SELECT land ::XAXIS, round(je_100k, 1) ::BARCHART, 1::FLIP,
+       replace(format('{:,}', round(frei)::INT), ',', '.') AS "Zulassungen" ::TOOLTIP, round(pb_u100)::INT || ' von ' || round(pb)::INT AS "Bereiche unter 100 %" ::TOOLTIP,
+       '{y} je 100.000 Einwohner ({Zulassungen} freie Zulassungen; Planungsbereiche unter 100 %: {Bereiche unter 100 %})'::TOOLTIP_FORMAT,
+       'Freie Hausarztzulassungen je 100.000 Einwohner, Ende ' || getvariable('ha_kr_y') || ': ' || (SELECT arg_max(land, je_100k) FROM hreg) || ' ' || (SELECT replace(round(max(je_100k), 1)::VARCHAR, '.', ',') FROM hreg) || ', ' ||
+         (SELECT arg_min(land, je_100k) FROM hreg) || ' ' || (SELECT replace(round(min(je_100k), 1)::VARCHAR, '.', ',') FROM hreg) ::TITLE,
+       'Freie Hausarztzulassungen = Niederlassungsmöglichkeiten nach der Bedarfsplanung, bis die Region als überversorgt gilt (110 %), Summe je Land (Nordrhein-Westfalen: KV Nordrhein und Westfalen-Lippe), je 100.000 Einwohner. Eine Obergrenze für zusätzliche Hausärzte, nicht die Zahl der fehlenden: Auch Bereiche mit einem Versorgungsgrad über 100 % haben freie Zulassungen. Quelle: KBV-Gesundheitsdaten (Bedarfsplanungsumfrage der KVen); Einwohner: AG GGRdL; eigene Berechnung.'::INFO
+FROM hreg ORDER BY je_100k DESC;
+
 SELECT 12::COL;
 SELECT '- **Hausärzte** heißen hier, wie in der Bedarfsplanung, Allgemeinmediziner, praktische Ärzte und hausärztlich tätige Internisten. Kinder- und Jugendärzte gehören nach § 73 SGB V auch zur hausärztlichen Versorgung; der KBV-Honorarbericht und das Bundesarztregister weisen sie getrennt aus, hier nur in der Kurve je 100 000 Einwohner.
 - **Drei Geldgrößen, drei Abgrenzungen.** *KBV-Honorar* (' || replace(round((SELECT v FROM hay WHERE gruppe = 'hausaerzte' AND year = getvariable('ha_full')) / 1e9, 1)::VARCHAR, '.', ',') || ' Mrd. € im Jahr ' || getvariable('ha_full') || getvariable('in_p') || '): was die Kassenärztlichen Vereinigungen den Hausärzten für GKV-Patienten auszahlen. *Hausarztzentrierte Versorgung* (KJ1, § 73b): zusätzlich, direkt von den Kassen. *Kostenstruktur* (Destatis): Einnahmen einer Praxis aus allen Quellen, auch Privatpatienten. Auf anderen Seiten stehen größere Summen: die GKV-Ausgaben für **Ärzte (ambulant)** (Tab „GKV nach Bereichen“: alle Fachgruppen, Psychotherapie, Dialyse-Sachkosten, Selektivverträge) und die **Arztpraxen** der Gesundheitsausgabenrechnung (Geldflüsse: alle Ausgabenträger, auch private Haushalte und PKV).
 - **Entbudgetierung.** Seit dem 1. Oktober 2025 werden die hausärztlichen Leistungen (EBM-Kapitel 3 und Hausbesuche) ohne Mengenbegrenzung zu den Preisen der Euro-Gebührenordnung bezahlt (Gesundheitsversorgungsstärkungsgesetz, § 87a Abs. 3c SGB V). Die KBV-Daten enden mit dem ' || getvariable('ha_n') || '. Quartal ' || getvariable('ha_y') || ', zeigen die Wirkung also noch nicht; im Jahr ' || getvariable('ha_full') || ' lag die Auszahlungsquote der Hausärzte bei rund ' ||
          (SELECT round(aq)::INT FROM hay WHERE gruppe = 'hausaerzte' AND year = getvariable('ha_full')) || ' %.
+- **Freie Hausarztzulassungen und Versorgungsgrad.** Freie Zulassungen sind Niederlassungsmöglichkeiten nach der Bedarfsplanung, bis die Region als überversorgt gilt (110 %): eine Obergrenze für zusätzliche Hausärzte, nicht die Zahl der fehlenden. Wo Hausärzte fehlen, zeigt der Versorgungsgrad (unter 75 %: Schwelle zur Unterversorgung, die der Landesausschuss förmlich feststellt).
 - **Nicht enthalten:** Honorare aus der Behandlung von Privatpatienten (nur in der Kostenstruktur), das Zi-Praxis-Panel (nur Kostensätze, über die KBV zitiert).
 - **Die Geschichte dazu:** [Wer wird mein Hausarzt? Warum Praxen keine neuen Patienten aufnehmen →](/hausaerzte/) – Arztzeit, Ruhestand und Nachwuchs, ein Szenario bis 2035 und was helfen könnte.'::MARKDOWN,
        'caution: Was hier „Hausärzte“ und „Honorar“ heißt'::MARKDOWN_TONE;

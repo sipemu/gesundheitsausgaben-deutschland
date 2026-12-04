@@ -62,15 +62,19 @@ Szenario rechnet `pipeline/build_hausaerzte_story.sql` (Methode:
 [docs/methoden.md](docs/methoden.md), Abschnitt 10).
 
 1. **Der Befund:** Versichertenbefragung der KBV (2013: 19 %, 2019: 27 %
-   „zu wenig Hausärzte am Wohnort“), Terminservicestellen, offene Sitze.
+   „zu wenig Hausärzte am Wohnort“), Terminservicestellen, freie
+   Hausarztzulassungen (Niederlassungsmöglichkeiten nach der Bedarfsplanung,
+   bis die Region als überversorgt gilt, 110 %).
 2. **Köpfe stabil, Arztzeit sinkt:** je 100 000 Einwohner 67 Köpfe wie 2013,
    aber 6 % weniger Vollzeitäquivalente; 31 % angestellt, 17 % Teilzeit.
 3. **Ruhestandswelle und Nachwuchs:** 37 % sind 60 oder älter; Zu- und
    Abgänge aus der Altersstruktur; Facharztanerkennungen Allgemeinmedizin.
 4. **Mehr Nachfrage durch Alterung:** Bedarfsindex aus Bevölkerung und
    GKV-Ausgabenprofil (BAS), V1–V5.
-5. **Regional:** offene Sitze je 100 000 Einwohner und Mittelbereiche unter
-   dem Soll je Land.
+5. **Regional: wo Hausärzte fehlen:** Karte der 985 hausärztlichen
+   Planungsbereiche nach Versorgungsgrad (unter 75 % = Schwelle zur
+   Unterversorgung, festgestellte Unterversorgung im Hinweis) und Anteil der
+   Hausärzte über 65 je Kreis; wo beides zusammenkommt.
 6. **Geld:** Honorar, Auszahlungsquote (das Budget griff kaum), Praxiskosten.
 7. **Deutschland im Vergleich:** OECD, Allgemeinärzte je 1 000 und Anteil an
    allen Ärzten.
@@ -159,7 +163,8 @@ pipeline/build.sh         .cache/raw -> data/v1 (über data/v1.tmp):
   build_gbe.sql             gar_real (preisbereinigte Gesundheitsausgaben, Preisindex)
   build_hausaerzte.sql      ha_*: Honorar, Kostenstruktur, Zahl der Hausärzte, HzV
   build_hausaerzte_story.sql  hag_*: Hausärzte-Geschichte (Arztzeit, Zu- und Abgänge, Bedarf, Szenario 2035 mit Hebeln;
-                            zitierte Werte aus pipeline/hausaerzte/*.csv)
+                            zitierte Werte aus pipeline/hausaerzte/*.csv; Karte der Planungsbereiche hag_pb,
+                            Alter je Kreis hag_kreis aus pipeline/fetch/kbv/fetch_regional.sh + regional_to_csv.py)
   demography/run.sh         demo_*, sim_*, steep_*: Altersstruktur-Korrektur, Versteilerung, Ausblick (credentia)
   translate.sql             deutsche Kategorienamen (i18n_de.csv)
   meta.sql                  meta.json (Build-Zeit, Abdeckung)
@@ -229,7 +234,9 @@ scripts/publish-pages.sh               # site/ als neuer Commit nach gh-pages
 | KBV, Honorarbericht nach § 87c SGB V (Kennzahlen der Abrechnungsgruppen) | GKV-Honorar, Ärzte, Fälle, Auszahlungsquote je Abrechnungsgruppe (Bund) | 2013 Q1 – 2024 Q3 | Verbreitung mit Quellenangabe in der Form der KBV gestattet, Werte unverändert |
 | KBV, Bundesarztregister | Hausärzte nach Teilnahmestatus, Alter, Umfang (31.12.) | 2013–2025 | Zitieren mit Quellenangabe (Impressum der KBV) |
 | KBV, Versichertenbefragung (Forschungsgruppe Wahlen; Berichtbände über das Internet Archive) und Terminservicestellen (KBV-Gesundheitsdaten) | Hausärzte am Wohnort, Probleme bei der Suche, Wartezeit; vermittelte Termine | 2006–2021; 2016–2025 | einzelne Anteile zitiert mit Quellenangabe, Berichte nicht weitergegeben |
-| KBV-Gesundheitsdaten (Bedarfsplanung), BT-Drs. 21/1315 | offene Hausarztsitze je KV, Mittelbereiche nach Versorgungsgrad | 2020–2025 | zitiert mit Quellenangabe; Bundestagsdrucksache amtliches Werk (§ 5 UrhG) |
+| KBV-Gesundheitsdaten (Bedarfsplanung), BT-Drs. 21/1315 | freie Hausarztzulassungen (Niederlassungsmöglichkeiten bis 110 %) je KV; Versorgungsgrad und festgestellte Unterversorgung je Planungsbereich | 2020–2025 | zitiert mit Quellenangabe, KBV-Dateien und -Geometrie nicht weitergegeben; Bundestagsdrucksache amtliches Werk (§ 5 UrhG) |
+| KBV-Gesundheitsdaten (Regionale Verteilung der Ärzte, I.1.1.8) | Hausärzte je Kreis: Anteil über 65, Durchschnittsalter, je 100 000 Einwohner | 2019–2025 | zitiert mit Quellenangabe |
+| BBSR, Raumgliederungen (Gebietsstand 31.12.2025) | Einwohner und Kreis je Gemeinde | 2025 | dl-de/by-2-0, „BBSR Bonn 2026“ |
 | Bundesärztekammer, Ärztestatistik | Facharztanerkennungen Allgemeinmedizin | 2007–2025 | Zahlen zitiert mit Quellenangabe |
 | BAS, GKV-Altersausgabenprofile | Ausgaben für ärztliche Versorgung je Versichertenjahr nach Alter | 2024 | zitiert mit Quellenangabe (Gewichte der Nachfrage) |
 | OECD, Physicians by categories | Allgemeinärzte je 1 000 Einwohner und Anteil an allen Ärzten | 2010–2025 | CC BY 4.0 |
@@ -237,7 +244,8 @@ scripts/publish-pages.sh               # site/ als neuer Commit nach gh-pages
 | Destatis, Statistischer Bericht Kostenstrukturstatistik im medizinischen Bereich (nicht in GENESIS) | Einnahmen, Aufwendungen, Reinertrag je Praxis nach Fachgebiet | 2015, 2019, 2021–2024 | © Destatis, Verbreitung mit Quellenangabe gestattet |
 | bundeshaushalt.de | Einzelplan 15, Sondervermögen Kap. 6093 | 2024–2027 (Entwurf) | amtliche Daten, frei |
 | AG GGRdL / Regionaldatenbank | Ausgaben je Land, Ausgabenträger, GKV je Versicherten | 2008–2024 | Wiedergabe mit Quellenangabe |
-| BKG, VG2500 | Ländergrenzen für die Karte | – | dl-de/by-2-0 |
+| BKG, VG2500 | Länder- und Kreisgrenzen für die Karten | – | dl-de/by-2-0 |
+| BKG, VG250 (31.12.2025); Geoportal Berlin, ALKIS Bezirke | Gemeinden, zu den hausärztlichen Planungsbereichen zusammengefasst und vereinfacht | 2025 | dl-de/by-2-0 (Geometrie verändert); dl-de/zero-2.0 |
 | OECD, Eurostat | internationaler Vergleich | 2000–2025 | CC BY 4.0 bzw. freie Nachnutzung mit Quellenangabe |
 
 Abruf, genaue Befehle, Besonderheiten und Lizenztexte je Quelle stehen in

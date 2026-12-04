@@ -149,7 +149,7 @@ chart, with the PDF page; the PDF page is the page of the file, not the printed 
   Evaluationsberichte 2022–2025 kept as PDFs (`bericht-116117-terminservicestellen-<year>.pdf`); 2025 report p. 17:
   average Vermittlungsdauer hausärztliche Versorgung 3 days (all groups 10), 91 % within a week.
 
-## 4 Bedarfsplanung / offene Hausarztsitze
+## 4 Bedarfsplanung / freie Hausarztzulassungen (Niederlassungsmöglichkeiten)
 
 Fetched 2026-12-04 into `.cache/raw/kbv/bedarfsplanung/`, CSVs from `vb_bp_to_csv.py`.
 
@@ -159,7 +159,7 @@ Fetched 2026-12-04 into `.cache/raw/kbv/bedarfsplanung/`, CSVs from `vb_bp_to_cs
   Überversorgung, the area is closed (Zulassungsbeschränkung). *Unterversorgung* (Hausärzte) when the
   Versorgungsgrad is below 75 %, *drohende Unterversorgung* when it is expected – but both are **decisions of the
   Landesausschuss** (§ 100 SGB V), not automatic: 27 Mittelbereiche were < 75 % at 31.12.2025, only 12 had a
-  decision. *Niederlassungsmöglichkeiten* („offene Sitze“) = number of doctors (in mandates, 0.25 steps) that can
+  decision. *Niederlassungsmöglichkeiten* (shown as „freie Hausarztzulassungen“; earlier „offene Sitze“, misleading) = number of doctors (in mandates, 0.25 steps) that can
   still be admitted until the area reaches 110 %; they are not „vacant practices“ and rise when planning rules change
   (the 2019 reform alone added about 900 hausärztliche Sitze rechnerisch, BT-Drs. 21/1315 p. 8).
 * KBV Gesundheitsdaten (Quelle „BPL-Umfrage der KVen, 31.12.2025, KBV“), page
@@ -200,7 +200,60 @@ Fetched 2026-12-04 into `.cache/raw/kbv/bedarfsplanung/`, CSVs from `vb_bp_to_cs
 * Not obtained: a KBV series before 2020 (older Gesundheitsdaten years are gone), Versorgungsgrad per KV for
   Hausärzte as a published figure.
 
-## Terms of use for sections 3 and 4 (checked 2026-12-04)
+## 5 Regional: map of the Planungsbereiche, age of the Hausärzte per Kreis
+
+Fetched 2026-12-04 with `fetch_regional.sh`, tidied by `regional_to_csv.py` (needs DuckDB with the spatial extension).
+
+* **Versorgungsgrad per Planungsbereich**: the WFS layer of section 4 (`wfs_vg_ha_25_mittelbereiche(_geom).json`,
+  KBV Kartenmodul I.1.2.4, 31.12.2025). `ewa_ha_25` checked: Versorgungsgrad × ewa / 100 = 1 608.6 in the median, i.e. the
+  Verhältniszahl 1 609 → ewa = Ist-Einwohner je Hausarzt. Used for the estimate of freie Zulassungen per Planungsbereich
+  (methoden.md, section 10); the KBV publishes them only per KV (`I.1.2.5.xls`).
+* **Geometry terms.** gis.kbv.de (WebGIS, GeoServer `https://gis.kbv.de/webgis/data/geoserver.php`) states no licence
+  (GetCapabilities: Fees/AccessConstraints „NONE“; the Gesundheitsdaten page only „Quelle: BPL-Umfrage der KVen“); the KBV
+  Impressum protects all contents (section „Terms of use“ below). Verdict: **KBV geometry not republished**; it is only used
+  to assign each Gemeinde to a Planungsbereich (`ST_PointOnSurface` of the Gemeinde inside the KBV polygon). A BBSR
+  Mittelbereich geometry is not offered for download (BBSR Geo-Dienste: WMS only), and the 985 KBV Planungsbereiche differ
+  from the BBSR Mittelbereiche (regional deviations, e.g. KV Niedersachsen „Bremerhaven“ = Umland in Kreis Cuxhaven; Berlin
+  split into three areas), so the map is built from Gemeinden:
+  - **BKG VG250**, Verwaltungsgebiete 1:250 000, Ebenen, Stand 31.12.2025, GeoPackage UTM32s
+    (https://daten.gdz.bkg.bund.de/produkte/vg/vg250_ebenen_1231/aktuell/vg250_12-31.utm32s.gpkg.ebenen.zip, 70.6 MB,
+    last-modified 08.06.2026). Terms (`dokumentation/nutzungsbedingungen_vg250.pdf`): Datenlizenz Deutschland –
+    Namensnennung 2.0; Quellenvermerk „© BKG (Jahr des letzten Datenbezugs) dl-de/by-2-0, Datenquellen:
+    https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_vg_nuts.pdf“, on a web page link BKG and the
+    licence, and a **Veränderungshinweis** (here: „Geometrie verändert (zusammengefasst, vereinfacht)“). Layer `vg250_gem`,
+    GF = 4 (land areas without water); 10 949 Gemeinden.
+  - **Berlin**: Geoportal Berlin, WFS `https://gdi.berlin.de/services/wfs/alkis_bezirke` (layer `bezirksgrenzen`,
+    EPSG:25832), 12 Bezirke; GetCapabilities Fees: „Datenlizenz Deutschland – Zero – Version 2.0“. KBV Berlin areas:
+    PB I = Spandau, Steglitz-Zehlendorf, Charlottenburg-Wilmersdorf, Reinickendorf, Pankow, Mitte, Friedrichshain-Kreuzberg,
+    Tempelhof-Schöneberg, Neukölln; PB II = Marzahn-Hellersdorf, Lichtenberg; PB III = Treptow-Köpenick (all assigned).
+  - Result `bedarfsplanung/pb_geometrie_2025.csv`: 985 of 985 areas, all with Gemeinden (one uninhabited island, Lütje
+    Hörn, lies outside every KBV polygon). Dissolved, simplified 600 m (UTM32), rounded to 0.001°, valid: 0.64 MB WKT,
+    0.24 MB as `hag_pb.parquet` (zstd).
+* **Einwohner and Kreis per Gemeinde**: BBSR, Raumgliederungen-Referenzen 2025 (Gebietsstand 31.12.2025, „Stand
+  11.09.2026“), https://www.bbsr.bund.de/BBSR/DE/forschung/raumbeobachtung/Raumabgrenzungen/downloads/raumgliederungen-referenzen-2025.xlsx
+  (sheet „Gemeindereferenz (inkl. Kreise)“: GEM2025, bev25, KRS2025, GMB2025). Terms in the file and on
+  https://www.bbsr.bund.de/BBSR/DE/service/nutzungshinweise/_node.html: dl-de/by-2-0, Quellenvermerk „BBSR Bonn [Jahr]“,
+  on a website link „Bundesinstitut für Bau-, Stadt- und Raumforschung“ to www.bbsr.bund.de, mark changes.
+* **Age of the Hausärzte, regional**: KBV-Gesundheitsdaten „Regionale Verteilung der Ärzte“
+  (https://www.kbv.de/infothek/zahlen-und-fakten/gesundheitsdaten/aerzte-regionale-verteilung, report I.1.1.8; XLS via
+  POST `https://www.kbv.de/health-data/download-excel` with `reportId=I.1.1.8`, 6.5 MB, last saved 03.03.2026; „Quelle:
+  Statistische Informationen aus dem Bundesarztregister, KBV“). Levels: Kreise (400), Raumordnungsregionen, KV-Regionen;
+  2014–2025; for „Hausärztliche Fachgruppen“: Anteil weiblich, **Anteil Ärzte > 65 Jahre**, Durchschnittsalter, Anteil
+  Vertragsärzte / Angestellte, Teilnahmeumfang je Kopf, Arztdichte je 100 000 EW. Assigned by the Gemeinde of the main
+  practice. This is the finest published level, and there is **no 60+ share** regionally (nationally I.1.1.3 / BAR: 37.1 %
+  60+ in 2025). Same KBV terms as section 4: figures quoted with source, the XLS is not republished. Kreis keys = AGS
+  (5 digits) → drawn with the built-in BKG VG2500 Kreis layer (`de-districts`).
+  `kbv/regional/kreis_hausaerzte.csv`: 2019–2025 (the 2014–2018 sheet has another layout, not used), Kreise and KV, + BBSR
+  Einwohner per Kreis (2025).
+* Checked and not used: **BBSR INKAR** (https://www.inkar.de/, „Uebersicht der Indikatoren.xlsx“, Ausgabe 07/2025,
+  dl-de/by-2-0, citation „Laufende Raumbeobachtung des BBSR – INKAR, Ausgabe 07/2025“): Hausärzte / Allgemeinärzte je
+  10 000 Einwohner (Kreise 2015–2022, basis KBV, missing values estimated, „nur zum Vergleich von Größenordnungen“) and
+  walking distance to the next practice, but **no age**. **Zi Versorgungsatlas** (versorgungsatlas.de): not checked in
+  depth, since KBV I.1.1.8 already reaches Kreise. KBV WFS layers `i118ckreis_<year>` are the map layers of I.1.1.8 (same values, 65+), not needed.
+* Kreis ↔ Planungsbereich: not 1:1. A Planungsbereich gets the Kreis values only if ≥ 90 % of its population lives in that
+  Kreis (`krs_share`; 881 of 985, 872 entirely); nothing is spread over Kreise.
+
+## Terms of use for sections 3, 4 and 5 (KBV parts) (checked 2026-12-04)
 
 * KBV Impressum (https://www.kbv.de/impressum, „Urheberrechtshinweis“): contents are protected; quoting documents
   and linking is expressly allowed „solange kenntlich gemacht wird, dass es sich um Inhalte der Website der
