@@ -7,6 +7,11 @@ honorar/honorarbericht-tabellen.xlsx  ->  honorar_bund.csv
     gruppe, kennzahl, quartal (e.g. 20243), year, q, value
     Column „Summe alle Bundesländer“ of the KBV table „Kennzahlen der Abrechnungsgruppen“, every
     Abrechnungsgruppe and Kennzahl, unchanged (euro values with their decimals as published).
+honorar/honorarbericht-tabellen.xlsx  ->  honorar_kv.csv
+    gruppe, kennzahl, quartal, year, q, kv, value
+    The 17 KV columns (KV-Regionen, labelled as in the table: „Westfalen-Lippe“, „Nordrhein“, „Bayern“, …)
+    and „Summe alle Bundesländer“ (kv = 'Bund', for the check), only the hausärztliche groups and the
+    count Kennzahlen (Ärzte, Ärzte nach Teilnahmeumfang, Behandlungsfälle, Behandlungsfälle je Arzt, Honorarumsatz).
 
 bar/bar_<year>.xlsx  ->  bar_bund.csv
     year (Stand 31.12.), gruppe (hausaerzte | kinder | aerzte), tabelle, measure, value
@@ -48,6 +53,36 @@ def honorar():
             w.writerow([r[0].strip(), r[1].strip(), qs, qs[:4], qs[4], "" if num(r[col]) is None else r[col]])
             n += 1
     print(f"honorar_bund.csv: {n} rows")
+
+
+KV_GROUPS = ("Allgemeinmediziner/hausärztliche Internisten", "Kinder- und Jugendmedizin", "Summe Hausärztlicher Versorgungsbereich")
+KV_KENNZAHLEN = ("Anzahl Ärzte", "Anzahl Ärzte (nach Teilnahmeumfang)", "Anzahl Behandlungsfälle",
+                 "Anzahl Behandlungsfälle je Arzt", "Honorarumsatz in Euro")
+
+
+def honorar_kv():
+    wb = openpyxl.load_workbook(RAW / "honorar/honorarbericht-tabellen.xlsx", read_only=True)
+    ws = wb.worksheets[0]
+    head, n = None, 0
+    with open(RAW / "honorar_kv.csv", "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["gruppe", "kennzahl", "quartal", "year", "q", "kv", "value"])
+        for r in ws.iter_rows(values_only=True):
+            if r[0] == "Abrechnungsgruppe":
+                head = list(r)
+                cols = [(i, h.strip()) for i, h in enumerate(head) if i >= 3 and h and not h.startswith("Summe")]
+                cols.append((head.index("Summe alle Bundesländer"), "Bund"))
+                assert len(cols) == 18, cols
+                continue
+            if head is None or not r[0] or not r[1] or not r[2]:
+                continue
+            qs = str(r[2])
+            if not (len(qs) == 5 and qs.isdigit()) or r[0].strip() not in KV_GROUPS or r[1].strip() not in KV_KENNZAHLEN:
+                continue
+            for i, kv in cols:
+                w.writerow([r[0].strip(), r[1].strip(), qs, qs[:4], qs[4], kv, "" if num(r[i]) is None else r[i]])
+                n += 1
+    print(f"honorar_kv.csv: {n} rows")
 
 
 def find_sheet(wb, code):
@@ -125,4 +160,5 @@ def bar():
 
 if __name__ == "__main__":
     honorar()
+    honorar_kv()
     bar()

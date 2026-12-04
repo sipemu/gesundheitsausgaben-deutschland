@@ -9,7 +9,7 @@
 --
 -- Reads <anofox_data>/gkv_quarterly, gkv_finance, gkv_fonds, gkv_forecast, gkv_keyfigures,
 -- gkv_rates, spv_years, pkv_years (pipeline/build_gkv.sql) and bund_titel (build_bund.sql).
---   ha_honorar, ha_kosten, ha_aerzte, ha_hzv (pipeline/build_hausaerzte.sql) for the tab „Hausärzte“:
+--   ha_honorar, ha_honorar_kv, ha_kosten, ha_aerzte, ha_hzv (pipeline/build_hausaerzte.sql) for the tab „Hausärzte“:
 --   KBV-Honorarbericht (to 3. Quartal 2024), Destatis-Kostenstruktur, Bundesarztregister, KJ1 § 73b.
 --   hag_pb, hag_kreis, hag_regional (pipeline/build_hausaerzte_story.sql, Abschnitt 11): Versorgungsgrad je hausärztlichem
 --   Planungsbereich (Karte aus BKG VG250 Gemeinden, WKT), Hausärzte über 65 je Kreis, freie Zulassungen je Land.
@@ -165,6 +165,12 @@ SELECT iso, land, max(value) FILTER (WHERE measure = 'offene_sitze') AS frei, ma
        max(value) FILTER (WHERE measure = 'planungsbereiche_derived') AS pb, max(value) FILTER (WHERE measure = 'mb_vg_unter_100_derived') AS pb_u100
 FROM read_parquet(getvariable('root') || '/hag_regional.parquet')
 WHERE year = (SELECT max(year) FROM read_parquet(getvariable('root') || '/hag_regional.parquet') WHERE measure = 'offene_sitze') GROUP BY iso, land;
+-- Patienten (Behandlungsfälle) je Quartal je volle Stelle (Ärzte nach Teilnahmeumfang) je KV-Region im letzten vollen Jahr
+-- (ha_honorar_kv, pipeline/build_hausaerzte.sql): Mittel der vier Quartale = Fälle des Jahres / mittlere Ärzte / 4
+CREATE OR REPLACE TEMP VIEW hakv AS
+SELECT kv_de, kv = 'Bund' AS bund, sum(faelle) / avg(aerzte_tu) / 4 AS je_vza, sum(faelle) / avg(aerzte) / 4 AS je_kopf, avg(aerzte_tu) AS vza
+FROM read_parquet(getvariable('root') || '/ha_honorar_kv.parquet')
+WHERE gruppe = 'hausaerzte' AND year = (SELECT max(year) FROM hay) GROUP BY kv_de, kv;
 SET VARIABLE ha_pb_u100 = (SELECT count(*) FROM hpb WHERE vg < 100);
 SET VARIABLE ha_pb_u75 = (SELECT count(*) FROM hpb WHERE vg < 75);
 SET VARIABLE ha_pb_n = (SELECT count(*) FROM hpb);
@@ -637,6 +643,30 @@ SELECT land ::XAXIS, 'none'::HOVER_FOCUS, round(je_100k, 1) ::BARCHART, 1::FLIP,
          (SELECT arg_min(land, je_100k) FROM hreg) || ' ' || (SELECT replace(round(min(je_100k), 1)::VARCHAR, '.', ',') FROM hreg) ::TITLE,
        'Freie Hausarztzulassungen = Niederlassungsmöglichkeiten nach der Bedarfsplanung, bis die Region als überversorgt gilt (110 %), Summe je Land (Nordrhein-Westfalen: KV Nordrhein und Westfalen-Lippe), je 100.000 Einwohner. Eine Obergrenze für zusätzliche Hausärzte, nicht die Zahl der fehlenden: Auch Bereiche mit einem Versorgungsgrad über 100 % haben freie Zulassungen. Quelle: KBV-Gesundheitsdaten (Bedarfsplanungsumfrage der KVen); Einwohner: AG GGRdL; eigene Berechnung.'::INFO
 FROM hreg ORDER BY je_100k DESC;
+
+-- Patienten je Hausarzt im Quartal: Bund je Quartal, KV-Regionen im letzten vollen Jahr
+SELECT 6::COL; SELECT 380::HEIGHT;
+SELECT quarter_end ::XAXIS, 'none'::HOVER_FOCUS, '%Y'::XFORMAT, q || '. Quartal ' || year AS "Quartal" ::TOOLTIP, s ::CATEGORY, round(v) ::LINECHART, 'top'::LEGEND, 'none'::POINTS,
+       'je volle Stelle:#c03a62; je Kopf:#127a72'::COLORS, '{series}, {Quartal}: {y} Patienten'::TOOLTIP_FORMAT, 'Patienten im Quartal'::YTITLE,
+       'Patienten je volle Hausarztstelle im Quartal: ' || (SELECT round(sum(faelle) / avg(aerzte_tu) / 4)::INT FROM ha_h WHERE gruppe = 'hausaerzte' AND year = getvariable('ha_y0')) || ' (' || getvariable('ha_y0') || ') → ' ||
+         (SELECT round(sum(faelle) / avg(aerzte_tu) / 4)::INT FROM ha_h WHERE gruppe = 'hausaerzte' AND year = getvariable('ha_full')) || ' (' || getvariable('ha_full') || ', Mittel der Quartale)' ::TITLE,
+       'Patienten = Behandlungsfälle der Hausärzte (Allgemeinmedizin, hausärztliche Internisten) im Quartal: eine Patientin oder ein Patient in einer Praxis in einem Quartal, gleich wie oft sie kommt (zulasten derselben Krankenkasse); wer im selben Quartal zwei Hausarztpraxen aufsucht, zählt doppelt. Wie viele verschiedene Menschen im Jahr zum Hausarzt gehen, ist bundesweit nicht veröffentlicht. ' ||
+         'Je volle Stelle: Fälle / Ärzte nach Teilnahmeumfang (voller Versorgungsauftrag = 1, dreiviertel 0,75, hälftig 0,5, viertel 0,25); je Kopf: Fälle / Ärzte. Jedes Quartal einzeln (das vierte liegt meist höher, 2020 weniger Besuche durch die Pandemie); der Titel nennt das Mittel der vier Quartale (eigene Berechnung). Nur über die KV abgerechnete Fälle, ohne die Patienten der hausarztzentrierten Versorgung (§ 73b SGB V), die nur über den Hausarztvertrag abgerechnet werden. ' || getvariable('ha_kbv_src') ::INFO
+FROM ha_h, LATERAL (VALUES ('je volle Stelle', faelle / aerzte_tu), ('je Kopf', faelle / aerzte)) t(s, v)
+WHERE gruppe = 'hausaerzte'
+ORDER BY quarter_end, s;
+
+SELECT 6::COL; SELECT 380::HEIGHT;
+SELECT kv_de ::XAXIS, 'none'::HOVER_FOCUS, round(je_vza) ::BARCHART, 1::FLIP,
+       CASE WHEN bund THEN 'Deutschland' WHEN kv_de IN ('Baden-Württemberg', 'Bayern') THEN 'viele Patienten in Hausarztverträgen' ELSE 'KV-Region' END ::CATEGORY,
+       'KV-Region:#127a72; viele Patienten in Hausarztverträgen:#9fd6cf; Deutschland:#111827'::COLORS, 'bottom'::LEGEND,
+       round(je_kopf)::INT::VARCHAR AS "je Kopf" ::TOOLTIP, replace(format('{:,}', round(vza)::INT), ',', '.') AS "volle Stellen" ::TOOLTIP,
+       '{y} Patienten im Quartal je volle Stelle ({je Kopf} je Kopf; {volle Stellen} volle Stellen)'::TOOLTIP_FORMAT,
+       'Patienten je volle Hausarztstelle im Quartal nach KV, ' || getvariable('ha_full') || ': ' ||
+         (SELECT replace(format('{:,}', round(min(je_vza))::INT), ',', '.') || ' (' || arg_min(kv_de, je_vza) || ') bis ' || replace(format('{:,}', round(max(je_vza))::INT), ',', '.') || ' (' || arg_max(kv_de, je_vza) || ')' FROM hakv WHERE NOT bund) ::TITLE,
+       'Behandlungsfälle der Hausärzte je Arzt nach Teilnahmeumfang (volle Stelle) im Quartal, Mittel der vier Quartale ' || getvariable('ha_full') || ' (eigene Berechnung), je Kassenärztlicher Vereinigung (Nordrhein-Westfalen hat zwei: Nordrhein und Westfalen-Lippe). Ein Behandlungsfall ist eine Patientin oder ein Patient in einer Praxis in einem Quartal; wer zwei Hausarztpraxen aufsucht, zählt doppelt. ' ||
+         'Nur über die KV abgerechnete Fälle: Patienten der hausarztzentrierten Versorgung (§ 73b SGB V) fehlen, soweit sie nur über den Hausarztvertrag abgerechnet werden, vor allem in Baden-Württemberg und Bayern; dort ist der Wert zu niedrig. Ärzte, die in zwei KVs abrechnen, zählen in beiden (die Köpfe der KVs ergeben bis zu 0,3 % mehr als der Bund). ' || getvariable('ha_kbv_src') ::INFO
+FROM hakv ORDER BY je_vza DESC;
 
 SELECT 12::COL;
 SELECT '- **Hausärzte** heißen hier, wie in der Bedarfsplanung, Allgemeinmediziner, praktische Ärzte und hausärztlich tätige Internisten. Kinder- und Jugendärzte gehören nach § 73 SGB V auch zur hausärztlichen Versorgung; der KBV-Honorarbericht und das Bundesarztregister weisen sie getrennt aus, hier nur in der Kurve je 100 000 Einwohner.

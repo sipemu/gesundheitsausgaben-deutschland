@@ -2,13 +2,16 @@
 -- (KBV, Bundesarztregister) und die hausarztzentrierte Versorgung (BMG, KJ1, Konto 04080).
 -- Runs after build_destatis.sql and build_gkv.sql (needs <out>/macro.parquet for the population).
 --
--- In:  <raw>/kbv/honorar_bund.csv, <raw>/kbv/bar_bund.csv            (pipeline/fetch/kbv/kbv_to_csv.py)
+-- In:  <raw>/kbv/honorar_bund.csv, honorar_kv.csv, <raw>/kbv/bar_bund.csv           (pipeline/fetch/kbv/kbv_to_csv.py)
 --      <raw>/destatis/kostenstruktur/kostenstruktur_long.csv        (pipeline/fetch/destatis/kostenstruktur_to_csv.py)
 --      <raw>/gkv/kj1_konten_long.csv                                (pipeline/fetch/gkv, KJ1 2023–2025)
 -- Out: <out>/ha_honorar.parquet  one row per quarter and Abrechnungsgruppe (Bund), values as published:
 --        year, q, quarter_end, gruppe (hausaerzte | kinder | hausaerztlich | fachaerzte (incl. Psychotherapeuten) | sonstige | alle),
 --        gruppe_de, honorar_eur, aerzte (Köpfe), aerzte_tu (nach Teilnahmeumfang), faelle, je_arzt_eur, je_fall_eur,
 --        faelle_je_arzt, auszahlungsquote_pct (× 100 of the published share)
+--      <out>/ha_honorar_kv.parquet  the same per KV-Region (17 KVs + kv 'Bund'), gruppe hausaerzte | kinder | hausaerztlich:
+--        year, q, quarter_end, gruppe, gruppe_de, kv, kv_de, land_code, aerzte, aerzte_tu, faelle, faelle_je_arzt (published),
+--        honorar_eur, faelle_je_vza (Fälle / Ärzte nach Teilnahmeumfang, derived)
 --      <out>/ha_kosten.parquet   Kostenstruktur je Praxis: year, fach (allgemeinmedizin | arztpraxen), item, item_de,
 --        kind ('summe' | 'einnahmen' | 'aufwendungen' | 'reinertrag' | 'struktur'), tsd_eur (1 000 € je Praxis), pct
 --        (% der Einnahmen), value (counts), derived (TRUE when computed here: tsd_eur = pct × Einnahmen; „übrige“ = Rest)
@@ -59,6 +62,49 @@ SELECT CASE WHEN round(honorar_eur) = 3426944112 AND aerzte = 54817 AND round(je
 FROM ha_honorar WHERE gruppe = 'hausaerzte' AND year = 2024 AND q = 3;
 
 COPY (FROM ha_honorar ORDER BY sort, year, q) TO (getvariable('out') || '/ha_honorar.parquet') (FORMAT parquet);
+
+-- ---------------------------------------------------------------- KBV Honorarbericht je KV-Region
+-- The same table, its 17 KV columns (honorar_kv.csv, kbv_to_csv.py): Ärzte (Köpfe), Ärzte nach Teilnahmeumfang,
+-- Behandlungsfälle and the published Fälle je Arzt per quarter, for the hausärztliche groups. faelle_je_vza =
+-- Fälle / Ärzte nach Teilnahmeumfang is our own division. KV Nordrhein and Westfalen-Lippe are both DE-NW.
+CREATE OR REPLACE TEMP TABLE hk AS
+FROM read_csv(getvariable('raw') || '/kbv/honorar_kv.csv', header = true,
+              columns = {'gruppe': 'VARCHAR', 'kennzahl': 'VARCHAR', 'quartal': 'VARCHAR', 'year': 'INT', 'q': 'INT', 'kv': 'VARCHAR', 'value': 'DOUBLE'});
+CREATE OR REPLACE TEMP TABLE kvm AS SELECT * FROM (VALUES
+  ('Schleswig-Holstein', 'DE-SH', 'Schleswig-Holstein'), ('Hamburg', 'DE-HH', 'Hamburg'), ('Bremen', 'DE-HB', 'Bremen'),
+  ('Niedersachsen', 'DE-NI', 'Niedersachsen'), ('Westfalen-Lippe', 'DE-NW', 'Westfalen-Lippe'), ('Nordrhein', 'DE-NW', 'Nordrhein'),
+  ('Hessen', 'DE-HE', 'Hessen'), ('Rheinland-Pfalz', 'DE-RP', 'Rheinland-Pfalz'), ('Baden-Württemberg', 'DE-BW', 'Baden-Württemberg'),
+  ('Bayern', 'DE-BY', 'Bayern'), ('Berlin', 'DE-BE', 'Berlin'), ('Saarland', 'DE-SL', 'Saarland'),
+  ('Mecklenburg-Vorpommern', 'DE-MV', 'Mecklenburg-Vorpommern'), ('Brandenburg', 'DE-BB', 'Brandenburg'),
+  ('Sachsen-Anhalt', 'DE-ST', 'Sachsen-Anhalt'), ('Thüringen', 'DE-TH', 'Thüringen'), ('Sachsen', 'DE-SN', 'Sachsen'),
+  ('Bund', NULL, 'Deutschland')) t(kv, land_code, kv_de);
+CREATE OR REPLACE TEMP TABLE ha_honorar_kv AS
+SELECT h.year, h.q, last_day(make_date(h.year, 3 * h.q, 1)) AS quarter_end, gm.gruppe, gm.gruppe_de, h.kv, kvm.kv_de, kvm.land_code,
+       max(value) FILTER (WHERE kennzahl = 'Anzahl Ärzte') AS aerzte,
+       max(value) FILTER (WHERE kennzahl = 'Anzahl Ärzte (nach Teilnahmeumfang)') AS aerzte_tu,
+       max(value) FILTER (WHERE kennzahl = 'Anzahl Behandlungsfälle') AS faelle,
+       max(value) FILTER (WHERE kennzahl = 'Anzahl Behandlungsfälle je Arzt') AS faelle_je_arzt,
+       max(value) FILTER (WHERE kennzahl = 'Honorarumsatz in Euro') AS honorar_eur,
+       max(value) FILTER (WHERE kennzahl = 'Anzahl Behandlungsfälle') / max(value) FILTER (WHERE kennzahl = 'Anzahl Ärzte (nach Teilnahmeumfang)') AS faelle_je_vza
+FROM hk h JOIN gm ON gm.label = h.gruppe JOIN kvm USING (kv)
+GROUP BY ALL;
+-- checks: 18 columns × 3 groups in every quarter, no gaps; the 17 KVs add up to the Bund column (Fälle, Ärzte nach
+-- Teilnahmeumfang exactly; heads: the KV sum is up to 0.4 % larger, a doctor billing in two KVs counts once in the Bund);
+-- the published Fälle je Arzt = Fälle / Köpfe; the Bund column equals ha_honorar
+SELECT CASE WHEN count(*) = count(DISTINCT (year, q)) * 54 AND count(*) FILTER (WHERE faelle IS NULL OR aerzte_tu IS NULL OR aerzte IS NULL) = 0
+            THEN 'ok: ha_honorar_kv ' || count(DISTINCT (year, q)) || ' Quartale × 17 KVs + Bund' ELSE error('ha_honorar_kv: gaps') END FROM ha_honorar_kv;
+SELECT CASE WHEN max(abs(sf / bf - 1)) < 1e-9 AND min(sa / ba) >= 1 AND max(sa / ba) < 1.005 AND max(abs(st / bt - 1)) < 1e-6
+            THEN 'ok: Summe der KVs = Bund (Köpfe bis +' || round(100 * max(sa / ba - 1), 2) || ' %)' ELSE error('ha_honorar_kv: KVs do not add up') END
+FROM (SELECT year, q, gruppe, sum(faelle) FILTER (WHERE kv <> 'Bund') sf, max(faelle) FILTER (WHERE kv = 'Bund') bf,
+             sum(aerzte) FILTER (WHERE kv <> 'Bund') sa, max(aerzte) FILTER (WHERE kv = 'Bund') ba,
+             sum(aerzte_tu) FILTER (WHERE kv <> 'Bund') st, max(aerzte_tu) FILTER (WHERE kv = 'Bund') bt FROM ha_honorar_kv GROUP BY ALL);
+SELECT CASE WHEN max(abs(faelle / aerzte / faelle_je_arzt - 1)) < 1e-6 THEN 'ok: Fälle je Arzt = Fälle / Köpfe' ELSE error('ha_honorar_kv: je Arzt') END FROM ha_honorar_kv;
+SELECT CASE WHEN count(*) = (SELECT count(*) FROM ha_honorar WHERE gruppe IN ('hausaerzte', 'kinder', 'hausaerztlich'))
+             AND max(abs(k.faelle - h.faelle)) = 0 AND max(abs(k.aerzte_tu - h.aerzte_tu)) = 0
+            THEN 'ok: Bund-Spalte = ha_honorar' ELSE error('ha_honorar_kv: Bund differs') END
+FROM ha_honorar_kv k JOIN ha_honorar h USING (year, q, gruppe) WHERE k.kv = 'Bund';
+
+COPY (FROM ha_honorar_kv ORDER BY gruppe, kv, year, q) TO (getvariable('out') || '/ha_honorar_kv.parquet') (FORMAT parquet);
 
 -- ---------------------------------------------------------------- Destatis Kostenstruktur
 CREATE OR REPLACE TEMP TABLE kl AS

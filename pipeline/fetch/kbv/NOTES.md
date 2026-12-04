@@ -18,6 +18,17 @@ python3 pipeline/fetch/kbv/kbv_to_csv.py   # only the CSVs, from the files alrea
   One sheet, 26 383 rows: Abrechnungsgruppe (51 groups and sums) × Kennzahl (11) × Quartal (20131 … 20243), one
   column per KV plus „Summe alte / neue / alle Bundesländer“. `kbv_to_csv.py` keeps „Summe alle Bundesländer“
   (→ `honorar_bund.csv`: gruppe, kennzahl, quartal, year, q, value; values unchanged, euros with all decimals).
+* **Regional (added 2026-12-04):** the same XLSX has one column per KV (17: Schleswig-Holstein … Sachsen, KV Nordrhein and
+  Westfalen-Lippe separate, „Bayern“ without the „s“ of the Gesundheitsdaten label) for every group and Kennzahl, incl.
+  „Anzahl Ärzte (nach Teilnahmeumfang)“ and „Anzahl Behandlungsfälle je Arzt“. `kbv_to_csv.py` writes `honorar_kv.csv`
+  (gruppe, kennzahl, quartal, year, q, kv, value; kv = 'Bund' for „Summe alle Bundesländer“) for the three hausärztliche
+  groups and five count Kennzahlen; build step → `ha_honorar_kv`. Checked: the KVs add up exactly to the Bund for
+  Fälle and Ärzte nach Teilnahmeumfang; heads add up to 0.1–0.34 % more (doctors billing in two KVs count once in the
+  Bund). Patienten je volle Stelle 2023 (Mittel der Quartale): 693 BW … 1 072 Sachsen-Anhalt, Bund 905. BW and Bayern
+  are low because HzV patients billed only through § 73b contracts are not in the KV figures. Same terms as below:
+  single values cited with the KBV source line; the file is not republished. No separate download was needed: the XLSX already
+  has all KV columns; the PDF report shows per KV only Honorarumsatz and Honorarumsatz je Behandlungsfall for the
+  current quarter and the year before (pp. 12 ff.), no Fälle je Arzt.
 * `honorar/kbv-honorarbericht-q3-2024.pdf` (the latest report, page date 2026-09-30) and `honorar/faq-honorarbericht.pdf`
   (definitions) are kept for reference; numbers are taken only from the XLSX. Check in the build: Q3 2024 of
   „Allgemeinmediziner/hausärztliche Internisten“ equals the PDF (Bund: 54 817 Ärzte, 3 426 944 112 € Honorarumsatz,

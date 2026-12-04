@@ -108,6 +108,19 @@ SELECT h.year, h.gruppe, sum(h.honorar_eur) AS eur, sum(h.honorar_eur) * (SELECT
        avg(h.auszahlungsquote_pct) AS aq
 FROM hon h JOIN cpi c USING (year) WHERE h.gruppe IN ('hausaerzte', 'fachaerzte') AND h.year <= getvariable('hy') GROUP BY h.year, h.gruppe, c.index_2020;
 
+-- ---------------------------------------------------------------- 2 Patienten je Arzt: Behandlungsfälle je Quartal (Mittel der vier Quartale eines Jahres)
+-- je volle Stelle = Fälle des Jahres / mittlere Ärzte nach Teilnahmeumfang / 4 (= par.patienten_je_vza im letzten vollen Jahr, Kapitel 8)
+CREATE OR REPLACE TEMP VIEW patj AS
+SELECT year, sum(faelle) / avg(aerzte_tu) / 4 AS je_vza, sum(faelle) / avg(aerzte) / 4 AS je_kopf, sum(faelle) / 4 AS faelle_q
+FROM hon WHERE gruppe = 'hausaerzte' GROUP BY year HAVING count(*) = 4;
+SET VARIABLE pv0 = (SELECT round(je_vza) FROM patj WHERE year = getvariable('hy0'));
+SET VARIABLE pv1 = (SELECT round(je_vza) FROM patj WHERE year = getvariable('hy'));
+-- je KV-Region im Jahr hy (Honorarbericht je KV; KV Nordrhein und Westfalen-Lippe getrennt)
+CREATE OR REPLACE TEMP TABLE hkv AS
+SELECT kv_de, kv = 'Bund' AS bund, sum(faelle) / avg(aerzte_tu) / 4 AS je_vza, sum(faelle) / avg(aerzte) / 4 AS je_kopf, avg(aerzte_tu) AS vza
+FROM read_parquet(getvariable('root') || '/ha_honorar_kv.parquet')
+WHERE gruppe = 'hausaerzte' AND year = getvariable('hy') GROUP BY kv_de, kv;
+
 -- ---------------------------------------------------------------- 7 OECD: das Jahr iy, alle Ärzte je 1 000 = GP je 1 000 / Anteil der GP an allen Ärzten
 CREATE OR REPLACE TEMP VIEW oe AS
 SELECT iso3, country, gp_per_1000, gp_pct_physicians, gp_per_1000 / (gp_pct_physicians / 100) AS phys_per_1000
@@ -215,11 +228,12 @@ SELECT 'Die Zahl der Hausärztinnen und Hausärzte hat sich kaum verändert: ' |
        (SELECT round(teilzeit_pct)::INT FROM fte WHERE year = getvariable('y0')) || ' %. Rechnet man mit den Gewichten der Bedarfsplanung in volle Stellen um (Vollzeitäquivalente), sank die Arztzeit je 100.000 Einwohner um **' ||
        (SELECT round(100 * (1 - max(fte_100k) FILTER (WHERE year = getvariable('y0')) / max(fte_100k) FILTER (WHERE year = getvariable('b0'))))::INT FROM fte) || ' %**, von ' ||
        (SELECT replace(round(fte_100k, 1)::VARCHAR, '.', ',') FROM fte WHERE year = getvariable('b0')) || ' auf ' || (SELECT replace(round(fte_100k, 1)::VARCHAR, '.', ',') FROM fte WHERE year = getvariable('y0')) ||
-       '. Die Zahl der Behandlungsfälle je Einwohner blieb dagegen etwa gleich (' || (SELECT CASE WHEN x >= 0 THEN '+' ELSE '−' END || abs(round(x))::INT FROM (SELECT 100 * (max(faelle_je_100k) FILTER (WHERE year = getvariable('hy')) / max(faelle_je_100k) FILTER (WHERE year = getvariable('b0')) - 1) AS x FROM fte)) || ' % von ' || getvariable('b0') || ' bis ' || getvariable('hy') ||
+       '. Eine volle Hausarztstelle behandelte ' || getvariable('hy') || ' im Mittel **' || getvariable('pv1')::INT || ' Patienten im Quartal** (Behandlungsfälle), ' || getvariable('hy0') || ' waren es ' || getvariable('pv0')::INT ||
+       '. Die Zahl der Behandlungsfälle je Einwohner blieb etwa gleich (' || (SELECT CASE WHEN x >= 0 THEN '+' ELSE '−' END || abs(round(x))::INT FROM (SELECT 100 * (max(faelle_je_100k) FILTER (WHERE year = getvariable('hy')) / max(faelle_je_100k) FILTER (WHERE year = getvariable('b0')) - 1) AS x FROM fte)) || ' % von ' || getvariable('b0') || ' bis ' || getvariable('hy') ||
        '): Weniger Arztzeit verteilt sich auf ebenso viele Fälle.'::MARKDOWN,
        'plain'::MARKDOWN_STYLE;
 
-SELECT 6::COL; SELECT '27vh'::HEIGHT;
+SELECT 4::COL; SELECT '27vh'::HEIGHT;
 SELECT make_date(year, 7, 1) ::XAXIS, 'none'::HOVER_FOCUS, s ::CATEGORY, round(v, 1) ::LINECHART, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER, 'je 100.000 Einwohner'::YTITLE,
        'Köpfe:#127a72; Vollzeitäquivalente:#c03a62'::COLORS, 'top'::LEGEND, '{series}: {y} je 100.000 Einwohner'::TOOLTIP_FORMAT,
        '/d/insurance?tab=Haus%C3%A4rzte'::LINK,
@@ -228,7 +242,20 @@ SELECT make_date(year, 7, 1) ::XAXIS, 'none'::HOVER_FOCUS, s ::CATEGORY, round(v
 FROM fte, LATERAL (VALUES ('Köpfe', heads_100k), ('Vollzeitäquivalente', fte_100k)) t(s, v)
 ORDER BY year, s;
 
-SELECT 6::COL; SELECT '27vh'::HEIGHT;
+SELECT 4::COL; SELECT '27vh'::HEIGHT;
+SELECT make_date(year, 7, 1) ::XAXIS, 'none'::HOVER_FOCUS, s ::CATEGORY, round(v) ::LINECHART, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER, 'Patienten im Quartal'::YTITLE,
+       'je volle Stelle:#c03a62; je Kopf:#127a72'::COLORS, 'top'::LEGEND, '{series}: {y} Patienten im Quartal'::TOOLTIP_FORMAT,
+       '/d/insurance?tab=Haus%C3%A4rzte'::LINK,
+       'Je volle Stelle ' || getvariable('pv0')::INT || ' → ' || getvariable('pv1')::INT || ' Patienten im Quartal (' ||
+         CASE WHEN getvariable('pv1') >= getvariable('pv0') THEN '+' ELSE '−' END || abs(round(100 * (getvariable('pv1') / getvariable('pv0') - 1)))::INT || ' %)' ::TITLE,
+       'Patienten = Behandlungsfälle der Hausärzte (Allgemeinmedizin, hausärztliche Internisten) im Quartal, Mittel der vier Quartale eines Jahres (ohne ' || (SELECT max(year) FROM hon) || ', noch nicht alle Quartale veröffentlicht). Ein Behandlungsfall ist eine Patientin oder ein Patient in einer Praxis in einem Quartal, gleich wie oft sie kommt; wer im selben Quartal zwei Hausarztpraxen aufsucht (Vertretung, Wechsel), zählt doppelt. Wie viele verschiedene Menschen im Jahr zum Hausarzt gehen, ist bundesweit nicht veröffentlicht. ' ||
+         'Je volle Stelle: Fälle / Ärzte nach Teilnahmeumfang des Honorarberichts (voller Versorgungsauftrag = 1, dreiviertel 0,75, hälftig 0,5, viertel 0,25), je Kopf: Fälle / Ärzte; beide nur zugelassene und angestellte Ärzte und ohne Patienten der hausarztzentrierten Versorgung (§ 73b SGB V, vor allem in Baden-Württemberg und Bayern), die nicht über die KV abgerechnet werden. ' ||
+         'Die vollen Stellen sind hier die des Honorarberichts, nicht die des Bundesarztregisters (links). 2020 weniger Praxisbesuche (Pandemie), 2021–2022 mehr (Impfungen, Tests). Im Mittel der Quartale; das vierte Quartal liegt meist höher. Quelle: Abrechnungsstatistik der Kassenärztlichen Bundesvereinigung; Honorarbericht nach § 87c SGB V 1. Quartal 2013 bis 3. Quartal 2024; Stand September 2026; Jahresmittel eigene Berechnung. Klick: Kassen und Haushalt, Tab Hausärzte.'::INFO
+FROM patj, LATERAL (VALUES ('je volle Stelle', je_vza), ('je Kopf', je_kopf)) t(s, v)
+WHERE year <= getvariable('hy')
+ORDER BY year, s;
+
+SELECT 4::COL; SELECT '27vh'::HEIGHT;
 SELECT make_date(year, 7, 1) ::XAXIS, 'none'::HOVER_FOCUS, s ::CATEGORY, round(v, 1) ::LINECHART, '%Y'::XFORMAT, '{x:%Y}'::TOOLTIP_HEADER, 'percent'::YFORMAT,
        'angestellt:#5fb3a9; in Teilzeit:#c27a1a; 60 Jahre und älter:#c03a62'::COLORS, 'top'::LEGEND, '{series}: {y} %'::TOOLTIP_FORMAT,
        '/d/insurance?tab=Haus%C3%A4rzte'::LINK,
@@ -325,19 +352,16 @@ FROM l ORDER BY year, s;
 -- ================================================================ 5
 SELECT 'Regional: wo Hausärzte fehlen' ::GUIDE_STEP;
 
-SELECT 4::COL;
-SELECT 'Wo Hausärzte fehlen, zeigt der **Versorgungsgrad**: die Hausärzte vor Ort gegen das Soll der Bedarfsplanung (rund einer je ' ||
-       (SELECT replace(format('{:,}', round(median(vg * ewa / 100))::INT), ',', '.') FROM pb) || ' Einwohner). Ende ' || getvariable('ry') || ' lagen **' || getvariable('pb_u100') || ' von ' || getvariable('pb_n') ||
-       '** Planungsbereichen unter 100 % und **' || getvariable('pb_u75') || ' unter 75 %**, der Schwelle zur Unterversorgung; festgestellt hat sie der Landesausschuss in ' ||
-       getvariable('pb_uv') || ' Bereichen, drohende in ' || getvariable('pb_duv') || '.
-
-Eng wird es, wo auch die Ärzte alt sind: **' || getvariable('pb_risk') || ' Bereiche** unter 90 % (' || replace(round(getvariable('pb_risk_ew') / 1e6, 1)::VARCHAR, '.', ',') ||
-       ' Mio. Einwohner) liegen in Kreisen, in denen mindestens jeder fünfte Hausarzt über 65 ist, am knappsten ' || getvariable('pb_risk_top') || '.
-
-Freie Hausarztzulassungen (Niederlassungsmöglichkeiten nach der Bedarfsplanung, bis die Region als überversorgt gilt, 110 %) gibt es auch über 100 %: eine Obergrenze, nicht die Zahl fehlender Ärzte.'::MARKDOWN,
+SELECT 12::COL;
+SELECT 'Wo Hausärzte fehlen, zeigt der **Versorgungsgrad** (Hausärzte vor Ort gegen das Soll, rund einer je ' ||
+       (SELECT replace(format('{:,}', round(median(vg * ewa / 100))::INT), ',', '.') FROM pb) || ' Einwohner): Ende ' || getvariable('ry') || ' lagen **' || getvariable('pb_u100') || ' von ' || getvariable('pb_n') ||
+       '** Planungsbereichen unter 100 %, **' || getvariable('pb_u75') || ' unter 75 %** (Schwelle zur Unterversorgung; festgestellt in ' || getvariable('pb_uv') || ', drohend in ' || getvariable('pb_duv') ||
+       '). Eng wird es, wo auch die Ärzte alt sind: **' || getvariable('pb_risk') || ' Bereiche** unter 90 % (' || replace(round(getvariable('pb_risk_ew') / 1e6, 1)::VARCHAR, '.', ',') ||
+       ' Mio. Einwohner) liegen in Kreisen, in denen jeder fünfte Hausarzt über 65 ist, am knappsten ' || getvariable('pb_risk_top') || '. Patienten je volle Stelle und Quartal (' || getvariable('hy') || '): ' ||
+       (SELECT replace(format('{:,}', round(min(je_vza))::INT), ',', '.') || ' (' || arg_min(kv_de, je_vza) || ', ohne Hausarztverträge) bis ' || replace(format('{:,}', round(max(je_vza))::INT), ',', '.') || ' (' || arg_max(kv_de, je_vza) || ')' FROM hkv WHERE NOT bund) || '.'::MARKDOWN,
        'plain'::MARKDOWN_STYLE;
 
-SELECT 4::COL; SELECT '50vh'::HEIGHT;
+SELECT 4::COL; SELECT '40vh'::HEIGHT;
 SELECT wkt ::MAP, klasse ::CATEGORY,
        'unter 75 %:#8e1b3e; 75 bis 90 %:#c03a62; 90 bis 100 %:#eaa3b5; 100 bis 110 %:#9fd6cf; 110 % und mehr:#127a72'::COLORS, 'bottom'::LEGEND,
        pb || ' (KV ' || kv || '): Versorgungsgrad ' || replace(round(vg, 1)::VARCHAR, '.', ',') || ' %; ' ||
@@ -351,7 +375,18 @@ SELECT wkt ::MAP, klasse ::CATEGORY,
        '/d/insurance?tab=Haus%C3%A4rzte'::LINK
 FROM pb ORDER BY klasse_o, kbv_id;
 
-SELECT 4::COL; SELECT '50vh'::HEIGHT;
+SELECT 4::COL; SELECT '40vh'::HEIGHT;
+SELECT kv_de ::XAXIS, 'none'::HOVER_FOCUS, round(je_vza) ::BARCHART, 1::FLIP, 'Patienten im Quartal'::YTITLE,
+       CASE WHEN bund THEN 'Deutschland' WHEN kv_de IN ('Baden-Württemberg', 'Bayern') THEN 'viele Patienten in Hausarztverträgen' ELSE 'KV-Region' END ::CATEGORY,
+       'KV-Region:#127a72; viele Patienten in Hausarztverträgen:#9fd6cf; Deutschland:#111827'::COLORS, 'none'::LEGEND,
+       '{y} Patienten im Quartal je volle Stelle ({series})'::TOOLTIP_FORMAT, '/d/insurance?tab=Haus%C3%A4rzte'::LINK,
+       'Patienten je volle Stelle im Quartal, nach KV (' || getvariable('hy') || ')' ::TITLE,
+       'Behandlungsfälle der Hausärzte (Allgemeinmedizin, hausärztliche Internisten) je Arzt nach Teilnahmeumfang (volle Stelle) im Quartal, Mittel der vier Quartale ' || getvariable('hy') || ', je Kassenärztlicher Vereinigung (Nordrhein-Westfalen hat zwei: Nordrhein und Westfalen-Lippe). Ein Behandlungsfall ist eine Patientin oder ein Patient in einer Praxis in einem Quartal; wer im Quartal zwei Hausarztpraxen aufsucht, zählt doppelt. ' ||
+         'Nur über die KV abgerechnete Fälle: Patienten der hausarztzentrierten Versorgung (§ 73b SGB V) fehlen, wo sie nur über den Hausarztvertrag abgerechnet werden, vor allem in Baden-Württemberg und Bayern (hell); dort ist der Wert zu niedrig. Je Kopf (Ärzte ohne Teilnahmeumfang) bundesweit ' ||
+         (SELECT round(je_kopf)::INT FROM hkv WHERE bund) || '. Eine KV ist größer als ein Planungsbereich: Die Werte zeigen keine Lücken vor Ort. Quelle: Abrechnungsstatistik der Kassenärztlichen Bundesvereinigung; Honorarbericht nach § 87c SGB V 1. Quartal 2013 bis 3. Quartal 2024; Stand September 2026; Jahresmittel eigene Berechnung. Klick: Kassen und Haushalt, Tab Hausärzte.'::INFO
+FROM hkv ORDER BY je_vza DESC;
+
+SELECT 4::COL; SELECT '40vh'::HEIGHT;
 SELECT ags ::REGION, 'de-districts'::BOUNDARIES, round(ueber65_pct, 1) AS "Hausärzte über 65 (%)" ::BARCHART, '0,10,15,20,25,50'::CLASSES,
        name || ': ' || replace(round(ueber65_pct, 1)::VARCHAR, '.', ',') || ' % über 65, im Mittel ' || replace(round(alter_mean, 1)::VARCHAR, '.', ',') || ' Jahre, ' ||
          replace(round(je_100k, 1)::VARCHAR, '.', ',') || ' Hausärzte je 100.000 Einwohner' ||
@@ -464,8 +499,8 @@ SELECT 'Ein einfaches Rechenmodell schreibt den Altersaufbau der Hausärzte fort
        replace(format('{:,}', (round(getvariable('gap1') / 100) * 100)::INT), ',', '.') || ' volle Hausarztstellen** (' || round(getvariable('gap1_pct'))::INT || ' % des Bedarfs). Die Zahl hängt fast ganz an der Arbeitszeit der Neuen: Arbeiteten sie so viel wie heute alle im Mittel, ' ||
        (SELECT CASE WHEN g < 500 THEN 'gäbe es kaum eine Lücke' ELSE 'wären es rund ' || replace(format('{:,}', (round(g / 100) * 100)::INT), ',', '.') END
         FROM (SELECT getvariable('gap1') - (b.heads - b.heads_old) * (max(pr.value) FILTER (WHERE pr.key = 'vza_je_kopf_bestand') - max(pr.value) FILTER (WHERE pr.key = 'vza_je_kopf_neue')) AS g
-              FROM base b, par pr WHERE b.year = getvariable('y1') GROUP BY b.heads, b.heads_old)) || '. Eine volle Stelle behandelt heute rund ' ||
-       (SELECT replace(format('{:,}', (round(value / 10) * 10)::INT), ',', '.') FROM par WHERE key = 'patienten_je_vza') || ' Patienten im Quartal; die Lücke entspricht der Versorgung von rund **' ||
+              FROM base b, par pr WHERE b.year = getvariable('y1') GROUP BY b.heads, b.heads_old)) || '. Eine volle Stelle behandelte ' || getvariable('hy') || ' im Mittel ' ||
+       (SELECT round(value)::INT FROM par WHERE key = 'patienten_je_vza') || ' Patienten im Quartal (Kapitel 2); die Lücke entspricht der Versorgung von rund **' ||
        replace(round(getvariable('gap1_pat') / 1e6, 1)::VARCHAR, '.', ',') || ' Mio. Patienten**, zusätzlich zu den heute freien Hausarztzulassungen. Keine Vorhersage: Ein Rückblick-Test mit den Raten bis 2019 lag ' || getvariable('y0') || ' um ' ||
        (SELECT replace(round(abs(100 * (max(value) FILTER (WHERE key = 'backtest_modell') / max(value) FILTER (WHERE key = 'backtest_register') - 1)), 1)::VARCHAR, '.', ',') FROM par) || ' % zu niedrig, weil die Zugänge danach stiegen.'::MARKDOWN,
        'caution: Rechenszenario'::MARKDOWN_TONE;
