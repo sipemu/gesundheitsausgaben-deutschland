@@ -403,14 +403,18 @@ LATERAL (SELECT CASE h.gruppe WHEN 'hausaerzte' THEN 'Hausärzte' ELSE 'Fachärz
 ORDER BY h.year, s;
 
 SELECT 6::COL; SELECT '27vh'::HEIGHT;
-SELECT year::VARCHAR ::XAXIS, item_de ::CATEGORY, round(tsd_eur) ::BARCHART, ' Tsd. €'::YFORMAT, 'top'::LEGEND,
-       'Aufwendungen:#c03a62; Reinertrag:#127a72'::COLORS, '{series}: {y} Tsd. €'::TOOLTIP_FORMAT,
+WITH e AS (SELECT year, max(tsd_eur) FILTER (WHERE item = 'einnahmen') AS ein, max(tsd_eur) FILTER (WHERE item = 'reinertrag') AS rein FROM kost GROUP BY year)
+SELECT k.year::VARCHAR ::XAXIS, k.item_de ::CATEGORY, round(k.tsd_eur) ::BARCHART_STACKED, ' Tsd. €'::YFORMAT, 'top'::LEGEND,
+       'Aufwendungen:#c03a62; Reinertrag:#127a72'::COLORS,
+       round(e.ein) AS "Einnahmen" ::TOOLTIP, round(100 * e.rein / e.ein) AS "Anteil Reinertrag" ::TOOLTIP,
+       '{series}: {y} Tsd. € (Einnahmen {Einnahmen} Tsd. €, Reinertrag {Anteil Reinertrag} % davon)'::TOOLTIP_FORMAT,
        '/d/insurance?tab=Haus%C3%A4rzte'::LINK,
-       'Je Praxis für Allgemeinmedizin ' || getvariable('ky0') || ' → ' || getvariable('ky1') || ': Aufwendungen +' ||
-         (SELECT round(100 * (max(tsd_eur) FILTER (WHERE item = 'aufwendungen' AND year = getvariable('ky1')) / max(tsd_eur) FILTER (WHERE item = 'aufwendungen' AND year = getvariable('ky0')) - 1))::INT FROM kost) || ' %, Reinertrag +' ||
-         (SELECT round(100 * (max(tsd_eur) FILTER (WHERE item = 'reinertrag' AND year = getvariable('ky1')) / max(tsd_eur) FILTER (WHERE item = 'reinertrag' AND year = getvariable('ky0')) - 1))::INT FROM kost) || ' %' ::TITLE,
-       'Aufwendungen und Reinertrag einer Praxis für Allgemeinmedizin nebeneinander, in Tsd. € (nominal); zusammen sind sie die Einnahmen aus allen Quellen (Kasse, privat, sonstige). Der Reinertrag ist kein Gehalt: Aus ihm zahlen die Inhaber (im Mittel mehr als eine Person je Praxis) Altersvorsorge, Versicherungen und Steuern. Erhoben ' || getvariable('ky0') || ', 2019 und seit 2021 jährlich. Quelle: Statistisches Bundesamt (Destatis), Kostenstrukturstatistik im medizinischen Bereich. Klick: Kassen und Haushalt, Tab Hausärzte.'::INFO
-FROM kost WHERE item IN ('aufwendungen', 'reinertrag') ORDER BY year, item;
+       (SELECT 'Je Praxis für Allgemeinmedizin ' || getvariable('ky0') || ' → ' || getvariable('ky1') || ': Einnahmen +' ||
+               round(100 * (max(ein) FILTER (WHERE year = getvariable('ky1')) / max(ein) FILTER (WHERE year = getvariable('ky0')) - 1))::INT || ' %, Reinertrag nur +' ||
+               round(100 * (max(rein) FILTER (WHERE year = getvariable('ky1')) / max(rein) FILTER (WHERE year = getvariable('ky0')) - 1))::INT || ' %; sein Anteil sank von ' ||
+               round(100 * max(rein / ein) FILTER (WHERE year = getvariable('ky0')))::INT || ' auf ' || round(100 * max(rein / ein) FILTER (WHERE year = getvariable('ky1')))::INT || ' %' FROM e) ::TITLE,
+       'Einnahmen einer Praxis für Allgemeinmedizin aus allen Quellen (Kasse, privat, sonstige), in Tsd. € (nominal), aufgeteilt in Aufwendungen (Personal, Miete, Material, Abschreibungen, Übriges) und Reinertrag = Einnahmen − Aufwendungen. Der Reinertrag ist positiv, also kein Verlust, aber kein Gehalt: Er gilt je Praxis (im Mittel mehr als ein Inhaber) und vor Steuern, Altersvorsorge und eigener Kranken- und Pflegeversicherung. Ein Teil der höheren Aufwendungen sind Gehälter angestellter Ärztinnen und Ärzte, deren Arbeit früher Inhaber geleistet hätten. Erhoben ' || getvariable('ky0') || ', 2019 und seit 2021 jährlich. Quelle: Statistisches Bundesamt (Destatis), Kostenstrukturstatistik im medizinischen Bereich. Klick: Kassen und Haushalt, Tab Hausärzte.'::INFO
+FROM kost k JOIN e USING (year) WHERE k.item IN ('aufwendungen', 'reinertrag') ORDER BY k.year, CASE k.item WHEN 'aufwendungen' THEN 1 ELSE 2 END;
 
 
 
