@@ -1,0 +1,13 @@
+lever,o,option,short,value,from_year,full_year,is_default,note
+ruhestand,1,1 Jahr früher,−1 Jahr,-1,2026,2026,false,"Hausärzte über 65 arbeiten im Mittel ein Jahr kürzer als 2021–2025 (Richtung: ein Viertel plant, in fünf Jahren aufzuhören; evidenz.csv bertelsmann_ausstieg)"
+ruhestand,2,wie bisher,bisher,0,2026,2026,true,Abgangsrate über 65 wie im Mittel 2021–2025
+ruhestand,3,2 Jahre später,+2 Jahre,2,2026,2026,false,Hausärzte über 65 bleiben im Mittel zwei Jahre länger tätig (Annahme)
+weiterbildung,1,wie bisher,bisher,0,2031,2031,true,Zugänge wie im Mittel 2021–2025
+weiterbildung,2,+250 je Jahr,+250/Jahr,250,2031,2031,false,"250 zusätzliche Facharztanerkennungen Allgemeinmedizin je Jahr ab 2031 (Weiterbildung mindestens fünf Jahre; Annahme in der Größenordnung der NRW-Landarztquote, evidenz.csv landarztquote_nrw_plaetze)"
+weiterbildung,3,+500 je Jahr,+500/Jahr,500,2031,2031,false,500 zusätzliche Anerkennungen je Jahr ab 2031 (Annahme)
+delegation,1,keine,keine,0,2026,2030,true,keine zusätzliche Delegation
+delegation,2,5 % der Arztzeit,5 %,0.05,2026,2030,false,"5 % der Arztzeit an das Praxisteam (VERAH, NäPa, Physician Assistants), linear aufgebaut bis 2030 (Annahme; eine Messung der eingesparten Arztzeit gibt es nicht)"
+delegation,3,10 % der Arztzeit,10 %,0.10,2026,2030,false,"10 % der Arztzeit (Annahme), linear bis 2030"
+buerokratie,1,wie bisher,bisher,0,2026,2030,true,Bürokratieaufwand unverändert
+buerokratie,2,KBV-Vorschläge,KBV-Vorschläge,0.13,2026,2030,false,"Bürokratiezeit um 8 von 61 Arbeitstagen gesenkt (KBV-Vorschläge; evidenz.csv kbv_buerokratie_entlastung, kbv_buerokratie_tage), linear bis 2030"
+buerokratie,3,halbiert,halbiert,0.5,2026,2030,false,"Bürokratiezeit halbiert (Annahme), linear bis 2030"

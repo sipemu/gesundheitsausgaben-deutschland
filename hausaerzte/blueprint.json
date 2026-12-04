@@ -1,0 +1,20 @@
+{
+  "name": "hausaerzte",
+  "title": "Wer wird mein Hausarzt? Warum Praxen keine neuen Patienten aufnehmen",
+  "purpose": "Eine Geschichte in zehn Kapiteln: wie schwer es geworden ist, einen Hausarzt zu finden, warum (Arztzeit, Ruhestandswelle, Nachwuchs, Alterung, Region, Geld, internationaler Vergleich), ein Szenario der Lücke bis 2035 und Optionen mit Hebel, Zeithorizont und Abwägungen.",
+  "anofox_visualization": "v2026.11.27",
+  "duckdb": "v1.5.6",
+  "dashboards": [
+    {
+      "file": "hausaerzte.sql",
+      "question": "Warum finden Patienten schwerer einen Hausarzt, und was könnte helfen?"
+    }
+  ],
+  "input": {
+    "kind": "der Datenordner des Hauptblueprints (dashboards/, pipeline/build.sh): ha_*, hag_* (pipeline/build_hausaerzte_story.sql), macro, meta.json",
+    "data_default": "../data/v1",
+    "variables": {
+      "anofox_data": "the data root"
+    }
+  }
+}

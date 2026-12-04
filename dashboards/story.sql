@@ -24,7 +24,7 @@ SET VARIABLE gy = (SELECT max(year) FROM cube);
 SET VARIABLE total = (SELECT mio FROM cube WHERE year = getvariable('gy') AND payer = 'TOTAL' AND service = 'TOTAL' AND provider = 'TOTAL');
 
 SELECT 12::COL;
-SELECT '**[Die Geschichte: Mehr als Alterung – wie sich die Gesundheitsausgaben zusammensetzen →](/geschichte/)**
+SELECT '**[Die Geschichte: Mehr als Alterung – wie sich die Gesundheitsausgaben zusammensetzen →](/geschichte/)** · **[Die Geschichte zu den Hausärzten: Wer wird mein Hausarzt? →](/hausaerzte/)**
 
 Deutschland gibt mehr für Gesundheit aus als fast jedes andere Land: rund **einen von acht Euro**, die es erwirtschaftet. Sechs Diagramme zeigen, wohin das Geld fließt; ein Klick auf ein Diagramm öffnet die vertiefende Seite. Die jüngste vollständige Rechnung gilt für ' || getvariable('gy') || '; die Summe für ' || (getvariable('gy') + 1) || ' ist eine Prognose von Destatis, die Zahlen für ' || (getvariable('gy') + 2) || ' stammen von der gesetzlichen Krankenversicherung.'::MARKDOWN,
        'plain'::MARKDOWN_STYLE;

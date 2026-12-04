@@ -2,6 +2,7 @@
 
 - **[→ Die Geschichte lesen: „Mehr als Alterung“](https://sipemu.github.io/gesundheitsausgaben-deutschland/geschichte/)**
 - **[→ Zu den Dashboards](https://sipemu.github.io/gesundheitsausgaben-deutschland/)**
+- **[→ Die Geschichte zu den Hausärzten lesen: „Wer wird mein Hausarzt?“](https://sipemu.github.io/gesundheitsausgaben-deutschland/hausaerzte/)**
 
 GitHub Pages, Datenstand November 2026.
 
@@ -20,7 +21,7 @@ Alle Seiten sind reine SQL-Dateien, gerendert mit
 DuckDB-Wasm, ohne Server: Die Site ist statisch, die Daten liegen als Parquet
 daneben.
 
-**Stand:** Der Strict-Check ist auf allen 9 Seiten sauber, die statische Site
+**Stand:** Der Strict-Check ist auf allen 10 Seiten sauber (8 Dashboards, 2 Geschichten), die statische Site
 ist in Chrome getestet. Die Site wird lokal gebaut und als Ganzes nach
 `gh-pages` geschoben (siehe [Veröffentlichen](#veröffentlichen)); eine CI gibt
 es noch nicht.
@@ -53,6 +54,34 @@ geht.
 
 ![Die Geschichte, Kapitel 10: Ausblick bis 2035](docs/img/geschichte-ausblick.png)
 
+## Die Geschichte zu den Hausärzten
+
+**„Wer wird mein Hausarzt? Warum Praxen keine neuen Patienten aufnehmen“**
+(`hausaerzte/`), elf Kapitel, aufgebaut wie die erste Geschichte. Das
+Szenario rechnet `pipeline/build_hausaerzte_story.sql` (Methode:
+[docs/methoden.md](docs/methoden.md), Abschnitt 10).
+
+1. **Der Befund:** Versichertenbefragung der KBV (2013: 19 %, 2019: 27 %
+   „zu wenig Hausärzte am Wohnort“), Terminservicestellen, offene Sitze.
+2. **Köpfe stabil, Arztzeit sinkt:** je 100 000 Einwohner 67 Köpfe wie 2013,
+   aber 6 % weniger Vollzeitäquivalente; 31 % angestellt, 17 % Teilzeit.
+3. **Ruhestandswelle und Nachwuchs:** 37 % sind 60 oder älter; Zu- und
+   Abgänge aus der Altersstruktur; Facharztanerkennungen Allgemeinmedizin.
+4. **Mehr Nachfrage durch Alterung:** Bedarfsindex aus Bevölkerung und
+   GKV-Ausgabenprofil (BAS), V1–V5.
+5. **Regional:** offene Sitze je 100 000 Einwohner und Mittelbereiche unter
+   dem Soll je Land.
+6. **Geld:** Honorar, Auszahlungsquote (das Budget griff kaum), Praxiskosten.
+7. **Deutschland im Vergleich:** OECD, Allgemeinärzte je 1 000 und Anteil an
+   allen Ärzten.
+8. **Szenario 2035:** Angebot gegen Bedarf in Vollzeitstellen, mit
+   Zerlegung der Lücke.
+9. **Was helfen könnte:** vier Hebel als Schalter (Ruhestand, Weiterbildung,
+   Delegation, Bürokratie), alle Kombinationen gerechnet.
+10. **Optionen im Überblick:** Belege, Wirkung im Szenario, Zeithorizont,
+    Abwägungen (auch Primärarztsystem, Telemedizin, Entbudgetierung).
+11. **Vorbehalte und Quellen.**
+
 ## Die Dashboard-Seiten
 
 ![Dashboard, Übersicht](docs/img/dashboard-uebersicht.png)
@@ -83,7 +112,7 @@ Rohdaten (Destatis, GBE-Bund, BMG, BAS, GKV-Spitzenverband, KBV, PKV-Verband, bu
 data/v1/*.parquet                ein Datenstand (Würfel Ausgabenträger × Leistung × Einrichtung, Zeitreihen, Modelle)
    │  pipeline/demography/       Bayes-Modelle und Simulationen mit credentia
    ▼
-dashboards/*.sql, geschichte/    Seiten als SQL mit Annotationen (::BARCHART, ::TITLE, ::TAB, ::GUIDE_STEP …)
+dashboards/, geschichte/, hausaerzte/  Seiten als SQL mit Annotationen (::BARCHART, ::TITLE, ::TAB, ::GUIDE_STEP …)
    │  scripts/build-site.sh      anofox-visualization: dashboard --site
    ▼
 site/                            statische Site; DuckDB-Wasm rechnet im Browser auf den Parquet-Dateien
@@ -93,9 +122,9 @@ site/                            statische Site; DuckDB-Wasm rechnet im Browser 
   und Darstellung stehen als Annotation an der Spalte, z. B.
   `year ::XAXIS, round(bn, 1) ::BARCHART, '… Mrd. €' ::TITLE`. Schalter
   (`::BUTTONS`, `::DROPDOWN`) setzen Variablen, die die Abfragen lesen.
-- **Die Geschichte** (`geschichte/geschichte.sql`) ist eine Seite mit
-  `::GUIDE_STEP`-Kapiteln. Sie nutzt dieselben Daten und Definitionen wie die
-  Dashboards.
+- **Die Geschichten** (`geschichte/geschichte.sql`, `hausaerzte/hausaerzte.sql`)
+  sind Seiten mit `::GUIDE_STEP`-Kapiteln, je ein eigener Blueprint. Sie nutzen
+  dieselben Daten und Definitionen wie die Dashboards.
 - **Eigene Berechnungen:** Altersprofil und Altersstruktur-Korrektur,
   Treibermodell und Szenarien, Versteilerung, Aufteilung von „Mehr Versorgung“,
   Zerlegung der Pflegeausgaben und die Preisbereinigung. Formeln, Dateien und
@@ -128,15 +157,19 @@ pipeline/build.sh         .cache/raw -> data/v1 (über data/v1.tmp):
   build_regional.sql        laender_total, laender_payer, laender_gkv
   build_intl.sql            intl_totals, intl_function, intl_financing
   build_gbe.sql             gar_real (preisbereinigte Gesundheitsausgaben, Preisindex)
+  build_hausaerzte.sql      ha_*: Honorar, Kostenstruktur, Zahl der Hausärzte, HzV
+  build_hausaerzte_story.sql  hag_*: Hausärzte-Geschichte (Arztzeit, Zu- und Abgänge, Bedarf, Szenario 2035 mit Hebeln;
+                            zitierte Werte aus pipeline/hausaerzte/*.csv)
   demography/run.sh         demo_*, sim_*, steep_*: Altersstruktur-Korrektur, Versteilerung, Ausblick (credentia)
   translate.sql             deutsche Kategorienamen (i18n_de.csv)
   meta.sql                  meta.json (Build-Zeit, Abdeckung)
 dashboards/*.sql          die 8 Dashboard-Seiten; blueprint.json (Versionen), locked.json (Optionen)
 dashboards/theme.json     Erscheinungsbild; dashboards/site.css: Schriften, Kopf, Raster
-geschichte/               die Geschichte (11 Kapitel, je eine Bildschirmseite)
+geschichte/               die Geschichte „Mehr als Alterung“ (11 Kapitel, je eine Bildschirmseite)
+hausaerzte/               die Geschichte „Wer wird mein Hausarzt?“ (11 Kapitel, mit Hebeln im Szenario)
 scripts/check.sh          dashboard --check --strict auf jeder Seite
 scripts/build-site.sh     dashboard --site -> site/ (statisch, unter /gesundheitsausgaben-deutschland/)
-scripts/preview.sh        beide Sites bauen und unter http://127.0.0.1:8106/gesundheitsausgaben-deutschland/ zeigen
+scripts/preview.sh        Site und Geschichten bauen und unter http://127.0.0.1:8106/gesundheitsausgaben-deutschland/ zeigen
 ```
 
 - **Einheiten:** Mio. € in den Dateien (`mio`), Mrd. € auf den Seiten.
@@ -158,13 +191,13 @@ scripts/fetch-tools.sh                 # anofox-visualization (CLI und Web-App) 
 scripts/fetch-credentia.sh             # credentia für die Modelle (pipeline/demography; privates Repository)
 pipeline/build.sh                      # braucht DuckDB (Standard .cache/tools/duckdb-v1.5.6/duckdb, sonst duckdb im PATH)
 DUCKDB=.cache/tools/duckdb-v1.5.6/duckdb scripts/check.sh
-scripts/preview.sh                     # http://127.0.0.1:8106/gesundheitsausgaben-deutschland/ und /gesundheitsausgaben-deutschland/geschichte/
+scripts/preview.sh                     # http://127.0.0.1:8106/gesundheitsausgaben-deutschland/, …/geschichte/, …/hausaerzte/
 ```
 
 Wer die Sites von Hand baut: zuerst die Dashboards (`scripts/build-site.sh`),
-dann die Geschichte (`scripts/build-site.sh --blueprint geschichte --out
-site/geschichte --base /gesundheitsausgaben-deutschland/geschichte/`). Der erste Befehl leert
-`site/`.
+dann die Geschichten (`scripts/build-site.sh --blueprint geschichte --out
+site/geschichte --base /gesundheitsausgaben-deutschland/geschichte/`, ebenso mit
+`hausaerzte`). Der erste Befehl leert `site/`.
 
 ## Veröffentlichen
 
@@ -173,7 +206,8 @@ GitHub Pages zeigt sie unter `/gesundheitsausgaben-deutschland/`, dem Pfad, für
 `scripts/build-site.sh` baut.
 
 ```sh
-scripts/build-site.sh && scripts/build-site.sh --blueprint geschichte --out site/geschichte --base /gesundheitsausgaben-deutschland/geschichte/
+scripts/build-site.sh && scripts/build-site.sh --blueprint geschichte --out site/geschichte --base /gesundheitsausgaben-deutschland/geschichte/ \
+  && scripts/build-site.sh --blueprint hausaerzte --out site/hausaerzte --base /gesundheitsausgaben-deutschland/hausaerzte/
 scripts/publish-pages.sh               # site/ als neuer Commit nach gh-pages
 ```
 
@@ -194,6 +228,12 @@ scripts/publish-pages.sh               # site/ als neuer Commit nach gh-pages
 | PKV-Verband, Zahlenportal | Leistungen der privaten Krankenversicherung | 2015–2025 | Quellenangabe |
 | KBV, Honorarbericht nach § 87c SGB V (Kennzahlen der Abrechnungsgruppen) | GKV-Honorar, Ärzte, Fälle, Auszahlungsquote je Abrechnungsgruppe (Bund) | 2013 Q1 – 2024 Q3 | Verbreitung mit Quellenangabe in der Form der KBV gestattet, Werte unverändert |
 | KBV, Bundesarztregister | Hausärzte nach Teilnahmestatus, Alter, Umfang (31.12.) | 2013–2025 | Zitieren mit Quellenangabe (Impressum der KBV) |
+| KBV, Versichertenbefragung (Forschungsgruppe Wahlen; Berichtbände über das Internet Archive) und Terminservicestellen (KBV-Gesundheitsdaten) | Hausärzte am Wohnort, Probleme bei der Suche, Wartezeit; vermittelte Termine | 2006–2021; 2016–2025 | einzelne Anteile zitiert mit Quellenangabe, Berichte nicht weitergegeben |
+| KBV-Gesundheitsdaten (Bedarfsplanung), BT-Drs. 21/1315 | offene Hausarztsitze je KV, Mittelbereiche nach Versorgungsgrad | 2020–2025 | zitiert mit Quellenangabe; Bundestagsdrucksache amtliches Werk (§ 5 UrhG) |
+| Bundesärztekammer, Ärztestatistik | Facharztanerkennungen Allgemeinmedizin | 2007–2025 | Zahlen zitiert mit Quellenangabe |
+| BAS, GKV-Altersausgabenprofile | Ausgaben für ärztliche Versorgung je Versichertenjahr nach Alter | 2024 | zitiert mit Quellenangabe (Gewichte der Nachfrage) |
+| OECD, Physicians by categories | Allgemeinärzte je 1 000 Einwohner und Anteil an allen Ärzten | 2010–2025 | CC BY 4.0 |
+| Zi, WIdO, Bertelsmann Stiftung, DHPA, MAGS NRW, KBV (§ 75a-Evaluation, Bürokratie), Koalitionsvertrag 2025, GVSG | Belege zu den Optionen der Hausärzte-Geschichte | 2017–2026 | einzelne Zahlen zitiert (`pipeline/hausaerzte/evidenz.csv`, mit Seite und Abrufdatum) |
 | Destatis, Statistischer Bericht Kostenstrukturstatistik im medizinischen Bereich (nicht in GENESIS) | Einnahmen, Aufwendungen, Reinertrag je Praxis nach Fachgebiet | 2015, 2019, 2021–2024 | © Destatis, Verbreitung mit Quellenangabe gestattet |
 | bundeshaushalt.de | Einzelplan 15, Sondervermögen Kap. 6093 | 2024–2027 (Entwurf) | amtliche Daten, frei |
 | AG GGRdL / Regionaldatenbank | Ausgaben je Land, Ausgabenträger, GKV je Versicherten | 2008–2024 | Wiedergabe mit Quellenangabe |

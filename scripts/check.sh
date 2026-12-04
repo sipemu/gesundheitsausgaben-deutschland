@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # `dashboard --check --strict --data <root>` of every dashboard listed in
-# dashboards/blueprint.json and geschichte/blueprint.json (the story), with the pinned anofox-visualization CLI.
+# dashboards/blueprint.json and the stories geschichte/ and hausaerzte/, with the pinned anofox-visualization CLI.
 #
 #   scripts/check.sh [--blueprint DIR] [--data DIR] [--json]
 #
-#   --blueprint DIR  the blueprint folder (default: dashboards and geschichte)
+#   --blueprint DIR  the blueprint folder (default: dashboards, geschichte and hausaerzte)
 #   --data DIR       the data root (default data/v1, from pipeline/build.sh)
 #   --json           print the diagnostics as JSON
 #
@@ -14,7 +14,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$HERE/.." && pwd)"
 . "$HERE/tools-dir.sh"
-BPS=("$REPO/dashboards" "$REPO/geschichte") DATA="$REPO/data/v1" JSON=()
+BPS=("$REPO/dashboards" "$REPO/geschichte" "$REPO/hausaerzte") DATA="$REPO/data/v1" JSON=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --blueprint) BPS=("$2"); shift 2 ;;

@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 # Publish the built site/ to the gh-pages branch (GitHub Pages serves it under /gesundheitsausgaben-deutschland/).
-# Build first (both sites, dashboards first):
+# Build first (the dashboards first, then the two stories):
 #   scripts/build-site.sh
 #   scripts/build-site.sh --blueprint geschichte --out site/geschichte --base /gesundheitsausgaben-deutschland/geschichte/
+#   scripts/build-site.sh --blueprint hausaerzte --out site/hausaerzte --base /gesundheitsausgaben-deutschland/hausaerzte/
 #   scripts/publish-pages.sh [--remote origin]
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$HERE/.." && pwd)"
 REMOTE=origin
 [ "${1:-}" = "--remote" ] && REMOTE="$2"
-[ -f "$REPO/site/index.html" ] && [ -f "$REPO/site/geschichte/index.html" ] || { echo "publish-pages.sh: build both sites first" >&2; exit 1; }
+[ -f "$REPO/site/index.html" ] && [ -f "$REPO/site/geschichte/index.html" ] && [ -f "$REPO/site/hausaerzte/index.html" ] || { echo "publish-pages.sh: build the site and both stories first" >&2; exit 1; }
 URL="$(git -C "$REPO" remote get-url "$REMOTE")"
 REV="$(git -C "$REPO" rev-parse --short HEAD)"
 TMP="$(mktemp -d)"

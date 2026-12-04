@@ -79,3 +79,138 @@ python3 pipeline/fetch/kbv/kbv_to_csv.py   # only the CSVs, from the files alrea
   (one row of three tables) with the source „KBV, Statistische Informationen aus dem Bundesarztregister“, i.e. as a
   quotation of statistical facts, not the tables themselves. The XLSX/PDF files are not republished.
 * PDFs (Honorarbericht, FAQ, Erläuterungen) are not republished.
+
+## 3 Versichertenbefragung der KBV (Forschungsgruppe Wahlen) and Terminservicestellen
+
+Fetched 2026-12-04 into `.cache/raw/kbv/versichertenbefragung/`; the tidy files come from
+`python3 pipeline/fetch/kbv/vb_bp_to_csv.py` (survey values are transcribed in the script, one line per
+chart, with the PDF page; the PDF page is the page of the file, not the printed page number).
+
+* The KBV no longer hosts the reports. The old landing page `https://www.kbv.de/html/versichertenbefragung.php`
+  (last archived 2025-03-22, saved as `versichertenbefragung.php_wayback_20250322.html`) lists 2006–2021; the new
+  kbv.de (`/infothek/zahlen-und-fakten/...`) has no survey page. All PDFs were taken from the Internet Archive
+  (`https://web.archive.org/web/<ts>id_/<original kbv.de/media/sp URL>`; exact URLs in `source_url` of
+  `vb_long.csv` and in `vb_bp_to_csv.py`). FGW has short press texts per year at
+  https://www.forschungsgruppe.de/Umfragen/Archiv__weitere_Umfragen/ (2008–2021, images only).
+* Reports kept (Berichtband unless noted): 2006 `Versichertenbefragung_2006-08-15_1_.pdf`, 2008
+  `080820_befragung_berichtband.pdf`, 2009 `Versichertenbefragung_2009_Berichtsband.pdf`, 2010
+  `V.befragung_2010_Ergebnisbericht.pdf`, 2011 `KBV_Versichertenbefragung_2011_Ergebnisbericht.pdf`, 2013
+  `KBV_2013_Berichtband.pdf`, **2014 `MHH-Studie-2014_Bericht_24072014.pdf`** (despite the name this is the FGW
+  „Versichertenbefragung der KBV 2014“, April/May 2014, n = 6 087; `MHH-Studie-2014_Tabellen_gesamt.pdf` = its
+  Tabellenband), 2015 `Versichertenbefragung_2015_Berichtband_Bund.pdf` (+ `..._Tabellenband_Bund.pdf`, used for the
+  question wording, and the press slides), 2016 `2016_Berichtband.pdf`, 2017–2021 `Berichtband_...`. 2014 also has
+  the press slides `2014_07_30_PK_Versichertenbefragung_Praesentation_Jung.pdf`.
+* **Years**: 2006, 2008, 2009, 2010, 2011, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021. **Missing**: 2007
+  and 2012 (no survey), **none after 2021** – the series ended with the 2021 survey (the 2025 archived page still
+  shows 2021 as latest). 2009 was a special survey (Hausarztmodell, March 2009) without the waiting-time questions.
+  2020 is small (16.–25. März 2020, n = 2 036, start of Covid), 2021 is in the Covid peak (29.3.–26.4.2021, n = 6 193).
+* Method: telephone (CATI, RDD), German-speaking population. 2006–2011 sampled 18- to 79-year-olds only
+  (report p. 3 each); later surveys also interviewed 80+, but the Berichtbände show the 18–79 results for
+  comparability. So all values here are 18–79 unless the `base` column says otherwise; the Tabellenbände include 80+
+  and are not used for values.
+* `vb_long.csv` (year, measure, measure_de, value, unit = pct, base, question, source_url, page), 204 rows:
+  - `hat_hausarzt` 2006 93, 2008 95, 2009 94, 2011 94, 2015 96 (series chart 2015 p. 34). Question (Tabellenband
+    2015, Frage 19): „Haben Sie einen Hausarzt, zu dem Sie gewöhnlich gehen, wenn Sie krank sind oder einen ärztlichen
+    Rat benötigen?“ – FGW note: whoever had visited a Hausarzt in the last 12 months was coded „ja“. Not asked
+    (or not reported) after 2015.
+  - `genug_hausaerzte_wohnort` / `zu_wenig_hausaerzte_wohnort` 2013 76/19, 2015 76/20, 2017 73/22, 2019 68/27
+    („Wie ist das dort, wo Sie wohnen, gibt es da genügend Hausärzte oder zu wenig Hausärzte?“, Frage 41; rest w.n.).
+  - `probleme_hausarzt_finden` 2013 22, 2015 26, 2017 32, 2019 30 % – **base: only those who say there are too few
+    Hausärzte** („Und hatten Sie persönlich deshalb schon einmal Probleme, einen geeigneten Hausarzt zu finden?“,
+    Frage 42; series chart 2019 p. 26). As share of all 18–79 (report text): 2013 4 %, 2017 7 %, 2019 8 % (2015 not
+    stated). This is the only „finding a Hausarzt“ question; there is no question on being turned away /
+    Aufnahmestopp. (2014 only: 3 % had „sonstige Schwierigkeiten bei der Terminvereinbarung“; of these 17 % named
+    „Ablehnung eines Terminwunsches bzw. grundsätzliche Nicht-Annahme“ – 2014 p. 21–22, not in the CSV.)
+  - Waiting time for the appointment of the last visit („Wie lange hat es gedauert, bis Sie für Ihren letzten
+    Praxisbesuch einen Termin bekommen haben?“, Frage 9): all doctors in three groups 2008–2021 (series chart 2021
+    p. 11: `alle_termin_*`); Hausarzt in eight categories 2006–2021 except 2009/2015 (`ha_termin_keine_wartezeit`,
+    `_1_tag`, `_2_3_tage`, `_bis_1_woche`, `_bis_3_wochen`, `_ueber_3_wochen`, `ha_ohne_termin`,
+    `ha_praxis_ohne_termine`; base: last practice visit was at a Hausarzt); Hausarzt in three groups as printed
+    2013–2019 (`ha_termin_sofort_oder_ohne`, `ha_termin_bis_3_tage`, `ha_termin_ueber_3_tage`) and for acute problems
+    2014–2017 (`ha_akut_*`). The 8 categories add up to 98–100 (rounding, k.A.). No median in days is published.
+    Hausarzt „keine Wartezeit“ 2008 39 % → 2021 33 %; „über 3 Wochen“ 3 % → 4 %; over 3 days 17 % (2013) → 21–23 %
+    (2014–2019).
+  - „Zu lange gedauert“ („Und hat es Ihnen zu lange gedauert, bis Sie einen Termin bekommen haben?“, Frage 10), base:
+    waited at least one day: all doctors 2006–2021 (chart 2021 p. 13, 17–22 %), Hausarzt `ha_zu_lange` 2010 12,
+    2011 13, 2017 13, 2018 13, 2019 14, 2021 12 (report text; 2021 chart).
+* Quirks: 2006 Hausarzt split is „war ausschließlich beim Hausarzt“ (12 months) instead of „letzter Praxisbesuch beim
+  Hausarzt“, and 2006 „keine Wartezeit“ is not comparable (KBV's own series in 2021 starts in 2008 for the
+  three-group chart). 2015 shows the Hausarzt categories only by GKV/PKV (not transcribed). „Keine Wartezeit“ =
+  answer „sofort Termin“. The question refers to the last visit, so it measures access of people who *got* an
+  appointment, not of people who did not find a practice.
+* Not obtainable: any KBV survey after 2021; GKV-Spitzenverband's own Versichertenbefragung 2024 (Hausarzt median
+  1 day, 12 % „(viel) zu lang“) is only quoted in BT-Drs. 21/1315 p. 5 and not used.
+* **Terminservicestellen** (`tss/`): KBV Gesundheitsdaten
+  https://www.kbv.de/infothek/zahlen-und-fakten/gesundheitsdaten/statistik-terminservicestellen, XLS export
+  `I.1.5.1.xls` („Anzahl berechtigte Vermittlungswünsche; 2016–2025“, „Berechtigte Vermittlungswünsche,
+  Terminbuchungen“, updated 14.07.2026; obtained by POST `reportId=I.1.5.1` to `/health-data/download-excel`).
+  → `tss/tss_bund.csv`: Hausärzte 2019 2 752, 2020 23 457, 2021 27 744, 2022 19 737, 2023 61 364, 2024 79 402,
+  2025 114 410 (0 before 2019: Hausärzte were added by the TSVG 2019); all groups 2016 106 838 … 2025 1 937 494.
+  Evaluationsberichte 2022–2025 kept as PDFs (`bericht-116117-terminservicestellen-<year>.pdf`); 2025 report p. 17:
+  average Vermittlungsdauer hausärztliche Versorgung 3 days (all groups 10), 91 % within a week.
+
+## 4 Bedarfsplanung / offene Hausarztsitze
+
+Fetched 2026-12-04 into `.cache/raw/kbv/bedarfsplanung/`, CSVs from `vb_bp_to_csv.py`.
+
+* Definitions (Bedarfsplanungs-Richtlinie G-BA): Hausärzte are planned in **Mittelbereichen** (BBSR, with regional
+  deviations; 985 Planungsbereiche). *Versorgungsgrad* = Ist-Einwohner-Arzt-Relation against the Soll
+  (Verhältniszahl, adjusted by the Morbiditätsfaktor), in %; shown **without ermächtigte Ärzte**. ≥ 110 %:
+  Überversorgung, the area is closed (Zulassungsbeschränkung). *Unterversorgung* (Hausärzte) when the
+  Versorgungsgrad is below 75 %, *drohende Unterversorgung* when it is expected – but both are **decisions of the
+  Landesausschuss** (§ 100 SGB V), not automatic: 27 Mittelbereiche were < 75 % at 31.12.2025, only 12 had a
+  decision. *Niederlassungsmöglichkeiten* („offene Sitze“) = number of doctors (in mandates, 0.25 steps) that can
+  still be admitted until the area reaches 110 %; they are not „vacant practices“ and rise when planning rules change
+  (the 2019 reform alone added about 900 hausärztliche Sitze rechnerisch, BT-Drs. 21/1315 p. 8).
+* KBV Gesundheitsdaten (Quelle „BPL-Umfrage der KVen, 31.12.2025, KBV“), page
+  https://www.kbv.de/infothek/zahlen-und-fakten/gesundheitsdaten/bedarfsplanung-versorgungsgrade-niederlassungsmoeglichkeiten
+  and .../bedarfsplanung-landesbeschluesse-ueber-unterversorgung (HTML saved). Only the latest year (2025) is
+  offered; the old gesundheitsdaten.kbv.de pages loaded data by AJAX, which the Internet Archive did not keep.
+  - `I.1.2.5.xls` Niederlassungsmöglichkeiten nach KV-Region 2025 (all groups; updated 09.07.2026). Hausärzte:
+    Bund 4 605.75; e.g. BW 1 088, WL 519.5, NI 447, NO 418.5, Hamburg 5.
+  - `I.1.2.4.xls` Versorgungsgrad nach Planungsregion 2025 (Hausärzte: 985 Mittelbereiche, median 102.3 %, min
+    61.6 %; updated 29.05.2026) and `I.1.2.6.xls` Landesausschuss decisions (flags per Planungsbereich).
+    The files carry no KV column for Mittelbereiche. The JSON endpoint is `/health-data/json/<reportId>?&far=<filter
+    values>&cr=1` (e.g. I.1.2.5 `far=1,1,<kv 0..17>,1`).
+  - `wfs_vg_ha_25_mittelbereiche(.json|_geom.json)` and `wfs_kv_regionen.json`: WFS layers of the KBV map
+    (`https://gis.kbv.de/webgis/data/geoserver.php`, layers `upload_6a185d7c682a4` = Hausärzte Mittelbereiche,
+    `upload_6a184efe544a5` = KV regions); fields `vg_ha_25` (Versorgungsgrad), `uv/duv/lvb_ha_25` (Unterversorgung /
+    drohende / zusätzlicher lokaler Bedarf, 0/1), `ak_ha_25` (Versorgungsgrad > 140 %, 0/1), `ewa_ha_25` (probably
+    Einwohner je Arzt, not documented – not used). **Derived**: each Mittelbereich is assigned to the KV region that
+    contains its `ST_PointOnSurface` (DuckDB spatial) → `mb_hausaerzte_2025.csv`; all 985 assigned, sums equal the
+    national flag counts (12 / 107 / 6).
+* BT-Drs. 21/1315 (19.08.2025, Antwort auf Kleine Anfrage „Hausärztliche Strukturen …“, `2101315.pdf`), p. 7:
+  table „Niederlassungsmöglichkeiten Hausärzte“ by KV 2020–2024 (Quelle: Auswertung der KBV zu den Meldungen der
+  KVen zum Ende des 4. Quartals); Bund 3 861 / 4 101 / 4 863 / 5 082 / 5 181. **Quirk**: the printed KV rows add up
+  to 3–6 more than the printed total in each year (checked against the page image); both kept as printed. p. 8
+  (31.12.2024): 985 Mittelbereiche, 15 Unterversorgung, 87 drohende Unterversorgung, 200 Planungsbereiche > 110 %,
+  485 Hausärzte rechnerisch über der Sperrgrenze.
+* KBV-Dossier Sicherstellung (https://www.kbv.de/positionen/dossiers/sicherstellung, saved): „Schon heute sind rund
+  5.000 Hausarztsitze bundesweit nicht besetzt.“ – no date (in `bp_bund.csv` with empty `stand`).
+* `bp_kv.csv` (stand, kv, land_code, measure, value, source_url, page): `offene_sitze` 2020–2024 (BT-Drs.) and
+  2025 (KBV XLS); `*_derived` 2025 per KV: planungsbereiche, unterversorgt, drohend_unterversorgt,
+  zusaetzlicher_lokaler_bedarf, mb_vg_unter_75, mb_vg_unter_100, versorgungsgrad_median_pct, versorgungsgrad_min_pct.
+  `kv` keeps the KBV label (KV „Bayerns“). `land_code` ISO 3166-2; **KV Nordrhein and KV Westfalen-Lippe are both
+  DE-NW** – sum them for a Land view. No published Versorgungsgrad per KV exists for Hausärzte (they are not planned
+  at KV level); use the derived medians only with this caveat.
+* `bp_bund.csv` (stand, measure, value, source_url, note): offene Sitze 2020–2025, 2024 and 2025 counts of
+  (drohender) Unterversorgung, Planungsbereiche, VG thresholds. 2025 (4 605.75) is lower than 2024 (5 181); the
+  2025 value comes from a different publication (KBV XLS with quarter mandates vs KBV analysis in the Drucksache) –
+  do not read the drop as a trend without checking.
+* Not obtained: a KBV series before 2020 (older Gesundheitsdaten years are gone), Versorgungsgrad per KV for
+  Hausärzte as a published figure.
+
+## Terms of use for sections 3 and 4 (checked 2026-12-04)
+
+* KBV Impressum (https://www.kbv.de/impressum, „Urheberrechtshinweis“): contents are protected; quoting documents
+  and linking is expressly allowed „solange kenntlich gemacht wird, dass es sich um Inhalte der Website der
+  Kassenärztlichen Bundesvereinigung handelt“ and not combined with third-party content against the KBV's
+  interests. The FGW survey reports, the Gesundheitsdaten XLS and the TSS reports carry no own reuse notice.
+  Verdict: **zitiert, nicht als Datei weitergegeben** – the dashboard may show the single figures with the source
+  („KBV-Versichertenbefragung <Jahr>, Forschungsgruppe Wahlen Telefonfeld; Berichtband S. x“ / „KBV Gesundheitsdaten,
+  BPL-Umfrage der KVen 31.12.2025“ / „KBV, Evaluationsbericht Terminservicestellen“); the PDFs, XLS and WFS files are
+  not republished, and derived KV aggregates are marked as our own calculation.
+* Bundestag Drucksachen are amtliche Werke (§ 5 UrhG): free to reuse; cite „BT-Drs. 21/1315, S. 7/8“ (the numbers
+  inside are KBV figures, so also name the KBV as originator).
+* Wayback copies are used only as the place where the original KBV files were read; cite the original KBV document
+  and give the archive URL as access path.

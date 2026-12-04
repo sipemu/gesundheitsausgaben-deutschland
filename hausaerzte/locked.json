@@ -1,0 +1,14 @@
+{
+  "home": "hausaerzte",
+  "app": {
+    "name": "Wer wird mein Hausarzt? Warum Praxen keine neuen Patienten aufnehmen",
+    "tagline": "Eine Geschichte in zehn Kapiteln"
+  },
+  "theme": "../dashboards/theme.json",
+  "max_rows": 200000,
+  "timeout_ms": 30000,
+  "threads": 4,
+  "max_queries": 4,
+  "cache_mb": 256,
+  "memory_limit": "2GB"
+}

@@ -11,10 +11,12 @@
 #   --base PATH      where the site is served (default: /gesundheitsausgaben-deutschland/,
 #                    GitHub project pages); scripts/preview.sh serves it there too
 #
-# The story (geschichte/) is a second blueprint, built into the main site's
-# geschichte/ folder after it (its links to the main pages, '/d/<id>', point
-# at MAIN_BASE, default /gesundheitsausgaben-deutschland/):
+# The stories (geschichte/, hausaerzte/) are further blueprints, each built into
+# its own folder of the main site after it (their links to the main pages,
+# '/d/<id>', and to the stories, '](/<story>/)', point at MAIN_BASE, default
+# /gesundheitsausgaben-deutschland/):
 #   scripts/build-site.sh --blueprint geschichte --out site/geschichte --base /gesundheitsausgaben-deutschland/geschichte/
+#   scripts/build-site.sh --blueprint hausaerzte --out site/hausaerzte --base /gesundheitsausgaben-deutschland/hausaerzte/
 #
 #   site/index.html          the home dashboard (locked.json "home")
 #   site/d/<id>/             one page per dashboard (/d/<id>?v.x=… links)
@@ -33,7 +35,7 @@ while [ $# -gt 0 ]; do
     --data) DATA="$2"; shift 2 ;;
     --out) OUT="$2"; shift 2 ;;
     --base) BASE="$2"; shift 2 ;;
-    *) sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+    *) sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
   esac
 done
 [[ "$BP" = /* ]] || BP="$REPO/$BP"
@@ -97,8 +99,15 @@ for f in files:
     s = open(f, encoding="utf-8").read()
     open(f, "w", encoding="utf-8").write(re.sub(r"('|\]\()/d/([A-Za-z0-9_-]+)", fix, s))
 PY
-# links to the story (geschichte/, '](/geschichte/)'), built under the main site
-sed -i "s#](/geschichte/#](${BASE%/}/geschichte/#g" "$OUT"/dashboards/*.sql
+# links to a story ('](/geschichte/)', '](/hausaerzte/)': every folder next to dashboards/ with a
+# blueprint.json), each built into its own folder under the main site: point them at MAIN_BASE,
+# from the main pages and from the stories alike
+MAIN="${MAIN_BASE:-/gesundheitsausgaben-deutschland/}"
+for s in "$REPO"/*/blueprint.json; do
+  st="$(basename "$(dirname "$s")")"
+  [ "$st" = dashboards ] && continue
+  sed -i "s#](/$st/#](${MAIN%/}/$st/#g" "$OUT"/dashboards/*.sql
+done
 
 # Larger chart text (dashboards/site.css): linked after the theme on every page
 \cp -f "$BP/site.css" "$OUT/site.css"
